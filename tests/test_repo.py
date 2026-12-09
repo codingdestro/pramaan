@@ -13,9 +13,11 @@ from pramaan.db.repo import (
     get_claim,
     get_document,
     init_db,
+    list_claims,
     list_events,
     list_quotes,
     search_passages,
+    update_claim_verification,
     upsert_claim,
     upsert_document,
     upsert_passage,
@@ -163,3 +165,37 @@ def test_quote_roundtrip_and_idempotent_upsert(conn):
     upsert_quote(conn, quote)
 
     assert list_quotes(conn, SYMBOL) == [quote]
+
+
+def test_update_claim_verification_and_list(conn):
+    doc = a_document()
+    upsert_document(conn, doc)
+    passage = a_passage(doc)
+    upsert_passage(conn, passage)
+    run = RunContext(id=new_run_id(), symbol=SYMBOL, as_of=NOW, mode="live")
+    create_run(conn, run)
+    claim = a_claim(run.id, doc, passage)
+    upsert_claim(conn, claim, run.id)
+    rejected = claim.model_copy(
+        update={
+            "status": "rejected",
+            "verification": Verification(
+                method="numeric", score=0.0, checked_at=NOW, notes=("bad",)
+            ),
+        }
+    )
+
+    update_claim_verification(conn, rejected)
+
+    assert get_claim(conn, claim.id) == rejected
+    assert list_claims(conn, run.id) == [rejected]
+
+
+def test_update_missing_claim_raises(conn):
+    doc = a_document()
+    upsert_document(conn, doc)
+    passage = a_passage(doc)
+    claim = a_claim("run_ffffffffffffffff", doc, passage)
+
+    with pytest.raises(KeyError):
+        update_claim_verification(conn, claim)

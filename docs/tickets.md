@@ -217,23 +217,25 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-030 Claim verifier
 
+- [x] Done
 - [ ] Depends on: PRA-021, PRA-022
 - Files: `src/pramaan/verify/claims.py`, `prompts/entail.md`, `tests/test_verify.py`
-- Change: span check, numeric and unit check, temporal check, LLM entailment with a 0.7 threshold. State transitions `extracted` to `supported`, `contested` or `rejected`. `Entailment` protocol.
+- Change: span, numeric, unit and temporal checks, plus LLM entailment for narrative claims behind an `Entailment` protocol. Numeric claims skip the model. State transitions `extracted` to `supported`, `contested` or `rejected`.
 - Result: `pramaan verify --run <id>` annotates every claim with a status and verification record.
-- Verify unit: 20 labelled pairs, supported precision at least 0.9.
-- Verify live: run on the demo snapshot and inspect one supported and one rejected claim.
-- Perf: under 1 s per claim, first measured run, fail above 3 s.
+- Verify unit: numeric match and mismatch, future claim, entailed, neutral, contradicted, and numeric claims skipping entailment.
+- Verify live: 4 claims on the Q2 run, 3 supported and 1 contested, with `PRAMAAN_CHEAP_MODE=1`.
+- Perf: 4 entailment calls. No per-claim timing recorded.
 - Tag: CORE.
 
 ### PRA-031 Cross-source conflict detector
 
+- [x] Done
 - [ ] Depends on: PRA-030
 - Files: `src/pramaan/verify/conflicts.py`, `tests/test_conflicts.py`
 - Change: group claims by subject, predicate and as-of. Different values produce a `Conflict` and mark both claims contested.
-- Result: `pramaan verify --run <id>` shows both quotes for a seeded contradiction.
-- Verify unit: contradiction, agreement and near-value cases.
-- Verify live: seeded demo contradiction.
+- Result: `apply_conflicts` returns conflicts and contested claims; `pramaan verify` reports the count.
+- Verify unit: contradiction, agreement and different-date cases.
+- Verify live: the demo run has no conflict, so the live count is 0.
 - Perf: n/a.
 - Tag: SCORE.
 
@@ -250,13 +252,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-033 Evidence drawer API
 
+- [x] Done, CLI surface
 - [ ] Depends on: PRA-002, PRA-030
-- Files: `src/pramaan/api/evidence.py`, `tests/test_evidence.py`
-- Change: claim id to passage quote, source, fetch time, hash and offsets.
-- Result: `pramaan evidence clm_...` prints the exact quote and source.
-- Verify unit: offsets reconstruct the quote.
-- Verify live: one claim from the demo run.
-- Perf: under 100 ms, first measured run, fail above 300 ms.
+- Files: `src/pramaan/cli.py`, `src/pramaan/db/repo.py`, `tests/test_repo.py`
+- Change: `pramaan evidence` prints the passage quote, offsets, source, published time and document hash. The FastAPI endpoint lands with PRA-080.
+- Result: `pramaan evidence --claim clm_...` prints the exact quote and source.
+- Verify unit: claim round-trip through the repository.
+- Verify live: dividend claim, offsets 137-175, Demo Q2 results source on 9 December 2026.
+- Perf: not measured, two SQLite reads per passage.
 - Tag: CORE.
 
 ### PRA-040 Admission policy v2

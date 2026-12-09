@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, and narrative extraction behind the gateway are in place. The graph still runs on stub nodes. Verification, agents, risk, policy, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection and the evidence command are in place. The graph still runs on stub nodes. Agents, risk, policy, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -28,6 +28,9 @@ cp .env.example .env    # set CMD_API_KEY only for live model calls
 uv run pramaan providers
 uv run pramaan ingest --symbol DEMO.NS --source snapshot
 uv run pramaan retrieve --symbol DEMO.NS --query revenue
+uv run pramaan extract --document <doc_id>
+PRAMAAN_CHEAP_MODE=1 uv run pramaan verify --run <run_id>
+uv run pramaan evidence --claim <claim_id>
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
 uv run pytest
 ```
@@ -577,7 +580,7 @@ Out of scope, deliberately:
 │   └── tickets.md           PR-sized execution plan
 ├── src/pramaan/
 │   ├── config.py            gateway settings and CMD_API_KEY
-│   ├── cli.py               run, providers, quote, ingest, retrieve, extract
+│   ├── cli.py               run, providers, ingest, retrieve, extract, verify, evidence
 │   ├── data/
 │   │   ├── ingest.py        provider composition and persistence
 │   │   └── providers/
@@ -608,6 +611,11 @@ Out of scope, deliberately:
 │   ├── retrieval/
 │   │   ├── chunk.py         word-window passages with offsets
 │   │   └── retrieve.py      routed FTS retrieval
+│   ├── util/
+│   │   └── json.py          model response JSON parsing
+│   ├── verify/
+│   │   ├── claims.py        numeric, temporal and entailment checks
+│   │   └── conflicts.py     cross-source conflict detection
 │   └── graph/
 │       ├── state.py         ResearchState
 │       ├── nodes.py         intake, admission, research, forecast, explain
@@ -626,12 +634,14 @@ Out of scope, deliberately:
 │   ├── test_retrieval.py
 │   ├── test_tables.py
 │   ├── test_narrative.py
+│   ├── test_verify.py
+│   ├── test_conflicts.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval and deterministic extraction are built. Verification, agents, risk, policy, web surfaces and evaluation suites are next.
+Data providers, retrieval, extraction, claim verification, conflict detection and evidence are built. Agents, risk, policy, web surfaces and evaluation suites are next.
 
 ## 22. Build plan
 

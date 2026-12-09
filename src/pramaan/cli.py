@@ -14,7 +14,16 @@ from pramaan.data.providers.news import NewsRssProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
 from pramaan.data.providers.registry import ProviderRegistry
 from pramaan.data.providers.yfinance import YFinanceProvider
-from pramaan.db.repo import connect, create_run, get_document, init_db, upsert_claim
+from pramaan.db.repo import (
+    connect,
+    create_run,
+    get_claim,
+    get_document,
+    init_db,
+    list_claims,
+    update_claim_verification,
+    upsert_claim,
+)
 from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem, RunContext, TrustTier
 from pramaan.extraction import extract_claims
@@ -24,6 +33,7 @@ from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.retrieval.retrieve import Retriever
+from pramaan.verify import LlmEntailment, apply_conflicts, verify_claims
 
 DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
 DEFAULT_DB = "data/pramaan.db"
@@ -184,6 +194,45 @@ def _cmd_extract(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_verify(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    claims = list_claims(conn, args.run)
+    if not claims:
+        print(f"no claims for run {args.run}")
+        return 1
+    try:
+        entailment = LlmEntailment(build_chat_model("verifier"))
+    except MissingAPIKeyError as exc:
+        print(exc)
+        return 2
+    verified = verify_claims(claims, datetime.now(UTC).date(), entailment)
+    verified, conflicts = apply_conflicts(verified)
+    for claim in verified:
+        update_claim_verification(conn, claim)
+        print(f"{claim.id} {claim.predicate} {claim.status}")
+    print(f"claims {len(verified)} conflicts {len(conflicts)}")
+    return 0
+
+
+def _cmd_evidence(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    claim = get_claim(conn, args.claim)
+    if claim is None:
+        print(f"claim not found: {args.claim}")
+        return 1
+    for passage in claim.passages:
+        document = get_document(conn, passage.doc_id)
+        print(f"{passage.char_start}-{passage.char_end} {passage.text[:160]}")
+        if document is not None:
+            print(
+                f"  {document.title} {document.url or ''} "
+                f"{document.published_at.isoformat()} {document.content_hash[:12]}"
+            )
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -241,6 +290,16 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--narrative", action="store_true")
     extract.add_argument("--db", default=DEFAULT_DB)
     extract.set_defaults(func=_cmd_extract)
+
+    verify = sub.add_parser("verify", help="Verify stored claims for a run")
+    verify.add_argument("--run", required=True)
+    verify.add_argument("--db", default=DEFAULT_DB)
+    verify.set_defaults(func=_cmd_verify)
+
+    evidence = sub.add_parser("evidence", help="Show the sources behind a claim")
+    evidence.add_argument("--claim", required=True)
+    evidence.add_argument("--db", default=DEFAULT_DB)
+    evidence.set_defaults(func=_cmd_evidence)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

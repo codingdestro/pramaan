@@ -266,10 +266,7 @@ def upsert_claim(conn: sqlite3.Connection, claim: Claim, run_id: str) -> None:
     conn.commit()
 
 
-def get_claim(conn: sqlite3.Connection, claim_id: str) -> Claim | None:
-    row = conn.execute("SELECT * FROM claims WHERE id = ?", (claim_id,)).fetchone()
-    if row is None:
-        return None
+def _claim_from_row(row: sqlite3.Row) -> Claim:
     return Claim(
         id=row["id"],
         subject=row["subject"],
@@ -282,6 +279,26 @@ def get_claim(conn: sqlite3.Connection, claim_id: str) -> Claim | None:
         status=row["status"],
         verification=Verification.model_validate_json(row["verification"]),
     )
+
+
+def get_claim(conn: sqlite3.Connection, claim_id: str) -> Claim | None:
+    row = conn.execute("SELECT * FROM claims WHERE id = ?", (claim_id,)).fetchone()
+    return None if row is None else _claim_from_row(row)
+
+
+def list_claims(conn: sqlite3.Connection, run_id: str) -> list[Claim]:
+    rows = conn.execute("SELECT * FROM claims WHERE run_id = ? ORDER BY id", (run_id,)).fetchall()
+    return [_claim_from_row(row) for row in rows]
+
+
+def update_claim_verification(conn: sqlite3.Connection, claim: Claim) -> None:
+    cursor = conn.execute(
+        "UPDATE claims SET status = ?, verification = ? WHERE id = ?",
+        (claim.status, claim.verification.model_dump_json(), claim.id),
+    )
+    if cursor.rowcount != 1:
+        raise KeyError(claim.id)
+    conn.commit()
 
 
 def create_run(conn: sqlite3.Connection, run: RunContext) -> None:
@@ -350,6 +367,7 @@ __all__ = [
     "get_claim",
     "get_document",
     "init_db",
+    "list_claims",
     "list_documents",
     "list_events",
     "list_quotes",
@@ -360,4 +378,5 @@ __all__ = [
     "upsert_document",
     "upsert_passage",
     "upsert_quote",
+    "update_claim_verification",
 ]

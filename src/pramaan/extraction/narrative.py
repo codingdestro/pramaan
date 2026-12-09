@@ -1,6 +1,5 @@
 """Schema-bound narrative extraction with quote validation."""
 
-import json
 import re
 from decimal import Decimal
 
@@ -9,20 +8,9 @@ from langchain_core.language_models import BaseChatModel
 from pramaan.domain.ids import passage_id
 from pramaan.domain.models import Claim, Document, Passage
 from pramaan.extraction.base import build_claim, normalize_metric, parse_decimal
+from pramaan.util.json import parse_json_object
 
 SYMBOL_PATTERN = re.compile(r"[A-Z0-9&.\-]+\.(NS|BO)")
-
-
-def _parse_json(text: str) -> dict[str, object]:
-    start = text.find("{")
-    end = text.rfind("}")
-    if start < 0 or end <= start:
-        return {}
-    try:
-        payload = json.loads(text[start : end + 1])
-    except json.JSONDecodeError:
-        return {}
-    return payload if isinstance(payload, dict) else {}
 
 
 class NarrativeExtractor:
@@ -33,7 +21,7 @@ class NarrativeExtractor:
         if not document.symbols:
             return ()
         response = self._model.invoke(self._prompt(passage))
-        facts = _parse_json(str(response.content)).get("facts")
+        facts = parse_json_object(str(response.content)).get("facts")
         if not isinstance(facts, list):
             return ()
         claims: dict[str, Claim] = {}

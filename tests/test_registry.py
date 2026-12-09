@@ -5,6 +5,7 @@ def test_all_roles_present():
     expected = {
         "firewall",
         "extractor",
+        "verifier",
         "retrieval_planner",
         "bull",
         "bear",
@@ -27,6 +28,10 @@ def test_endpoints_are_known():
 def test_spec_for_returns_the_configured_model():
     assert spec_for("judge").model == "deepseek/deepseek-v4-pro"
     assert spec_for("forecaster").endpoint == "messages"
+
+
+def test_verifier_uses_the_cheap_model():
+    assert spec_for("verifier").model == "deepseek/deepseek-v4-flash"
 
 
 def test_analysts_use_three_model_families():

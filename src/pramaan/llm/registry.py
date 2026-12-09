@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 Role = Literal[
     "firewall",
     "extractor",
+    "verifier",
     "retrieval_planner",
     "bull",
     "bear",
@@ -39,6 +40,12 @@ MODELS: dict[Role, ModelSpec] = {
         endpoint="chat/completions",
         max_context=1_000_000,
         note="Narrative fact extraction",
+    ),
+    "verifier": ModelSpec(
+        model="deepseek/deepseek-v4-flash",
+        endpoint="chat/completions",
+        max_context=1_000_000,
+        note="Cheap entailment",
     ),
     "retrieval_planner": ModelSpec(
         model="deepseek/deepseek-v4-flash",
