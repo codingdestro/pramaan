@@ -7,10 +7,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from pramaan.domain.ids import quote_id
 from pramaan.domain.models import (
     Claim,
     Document,
     Passage,
+    Quote,
     RunContext,
     TraceEvent,
     Verification,
@@ -124,6 +126,41 @@ def list_documents(conn: sqlite3.Connection) -> list[Document]:
 def count_documents(conn: sqlite3.Connection) -> int:
     row = conn.execute("SELECT COUNT(*) AS n FROM documents").fetchone()
     return int(row["n"])
+
+
+def upsert_quote(conn: sqlite3.Connection, quote: Quote) -> None:
+    conn.execute(
+        """
+        INSERT INTO quotes (id, symbol, price, change_pct, as_of, source)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO NOTHING
+        """,
+        (
+            quote_id(quote.symbol, quote.source, quote.as_of),
+            quote.symbol,
+            str(quote.price),
+            quote.change_pct,
+            quote.as_of.isoformat(),
+            quote.source,
+        ),
+    )
+    conn.commit()
+
+
+def list_quotes(conn: sqlite3.Connection, symbol: str) -> list[Quote]:
+    rows = conn.execute(
+        "SELECT * FROM quotes WHERE symbol = ? ORDER BY as_of", (symbol,)
+    ).fetchall()
+    return [
+        Quote(
+            symbol=row["symbol"],
+            price=Decimal(row["price"]),
+            change_pct=row["change_pct"],
+            as_of=row["as_of"],
+            source=row["source"],
+        )
+        for row in rows
+    ]
 
 
 def upsert_passage(conn: sqlite3.Connection, passage: Passage) -> None:
@@ -277,8 +314,10 @@ __all__ = [
     "init_db",
     "list_documents",
     "list_events",
+    "list_quotes",
     "search_passages",
     "upsert_claim",
     "upsert_document",
     "upsert_passage",
+    "upsert_quote",
 ]

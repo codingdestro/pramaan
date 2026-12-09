@@ -10,10 +10,12 @@ from .repo import (
     init_db,
     list_documents,
     list_events,
+    list_quotes,
     search_passages,
     upsert_claim,
     upsert_document,
     upsert_passage,
+    upsert_quote,
 )
 
 __all__ = [
@@ -26,8 +28,10 @@ __all__ = [
     "init_db",
     "list_documents",
     "list_events",
+    "list_quotes",
     "search_passages",
     "upsert_claim",
     "upsert_document",
     "upsert_passage",
+    "upsert_quote",
 ]

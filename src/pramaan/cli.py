@@ -7,12 +7,19 @@ from typing import Any, cast, get_args
 
 from pydantic import BaseModel
 
+from pramaan.data.ingest import IngestService
+from pramaan.data.providers.base import Provider
+from pramaan.data.providers.filings import FilingSnapshotProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
 from pramaan.data.providers.registry import ProviderRegistry
+from pramaan.db.repo import connect, init_db
 from pramaan.domain.models import RawItem, TrustTier
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
+
+DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
+DEFAULT_DB = "data/pramaan.db"
 
 
 def _jsonable(state: dict[str, Any]) -> dict[str, Any]:
@@ -63,6 +70,7 @@ def _cmd_models(_: argparse.Namespace) -> int:
 def _cmd_providers(_: argparse.Namespace) -> int:
     registry = ProviderRegistry()
     registry.register(NseMcpProvider())
+    registry.register(FilingSnapshotProvider(DEFAULT_SNAPSHOT))
     for health in registry.health():
         state = "ok" if health.ok else "fail"
         detail = f" {health.detail}" if health.detail else ""
@@ -79,6 +87,31 @@ def _cmd_quote(args: argparse.Namespace) -> int:
         change = "" if quote.change_pct is None else f" {quote.change_pct:+.2f}%"
         print(f"{quote.symbol} {quote.price}{change} {quote.as_of.isoformat()} {quote.source}")
     return 0
+
+
+def _build_providers(source: str, snapshot: str) -> list[Provider]:
+    providers: list[Provider] = []
+    if source in ("nse", "all"):
+        providers.append(NseMcpProvider())
+    if source in ("snapshot", "all"):
+        providers.append(FilingSnapshotProvider(snapshot))
+    return providers
+
+
+def _cmd_ingest(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(UTC)
+    summary = IngestService(conn, _build_providers(args.source, args.snapshot)).ingest(
+        args.symbol, as_of
+    )
+    sources = ",".join(summary.sources)
+    print(f"documents {summary.documents} quotes {summary.quotes} sources {sources}")
+    if summary.stale:
+        print("stale data")
+    for error in summary.errors:
+        print(error)
+    return 0 if not summary.errors else 1
 
 
 def _cmd_smoke(args: argparse.Namespace) -> int:
@@ -114,6 +147,14 @@ def build_parser() -> argparse.ArgumentParser:
     quote = sub.add_parser("quote", help="Fetch one NSE quote")
     quote.add_argument("--symbol", required=True)
     quote.set_defaults(func=_cmd_quote)
+
+    ingest = sub.add_parser("ingest", help="Fetch and store documents and quotes")
+    ingest.add_argument("--symbol", required=True)
+    ingest.add_argument("--source", choices=["nse", "snapshot", "all"], default="all")
+    ingest.add_argument("--snapshot", default=DEFAULT_SNAPSHOT)
+    ingest.add_argument("--db", default=DEFAULT_DB)
+    ingest.add_argument("--as-of", default=None)
+    ingest.set_defaults(func=_cmd_ingest)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

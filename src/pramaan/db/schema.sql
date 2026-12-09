@@ -16,6 +16,17 @@ CREATE TABLE IF NOT EXISTS documents (
 
 CREATE INDEX IF NOT EXISTS documents_published_idx ON documents(published_at);
 
+CREATE TABLE IF NOT EXISTS quotes (
+  id TEXT PRIMARY KEY,
+  symbol TEXT NOT NULL,
+  price TEXT NOT NULL,
+  change_pct REAL,
+  as_of TEXT NOT NULL,
+  source TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS quotes_symbol_idx ON quotes(symbol, as_of);
+
 CREATE TABLE IF NOT EXISTS passages (
   id TEXT PRIMARY KEY,
   doc_id TEXT NOT NULL REFERENCES documents(id),

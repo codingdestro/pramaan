@@ -14,12 +14,12 @@
 
 Tags.
 
-| Tag | Meaning |
-|---|---|
-| CORE | Irreducible path for a demo that touches all eight requirements |
-| SCORE | Raises a scored criterion, ship if time allows |
-| REL | Protects the demo from failing live |
-| LATER | Post-hackathon or stretch |
+| Tag   | Meaning                                                         |
+| ----- | --------------------------------------------------------------- |
+| CORE  | Irreducible path for a demo that touches all eight requirements |
+| SCORE | Raises a scored criterion, ship if time allows                  |
+| REL   | Protects the demo from failing live                             |
+| LATER | Post-hackathon or stretch                                       |
 
 ## Dependency graph
 
@@ -38,16 +38,16 @@ flowchart LR
 
 ## Landing order
 
-| Batch | Tickets | Ends when |
-|---|---|---|
-| 1 Foundation | 001, 002, 003, 092 | Contracts, store and CI are green |
-| 2 Data | 010, 011, 013, 015 | One command ingests NSE quotes and three filings |
-| 3 Retrieval | 020, 021, 022 | A query returns cited passages and numeric claims |
-| 4 Trust | 030, 033, 040, 041 | A claim is verified, a rumour is quarantined, evidence opens |
-| 5 Agents | 050, 051, 052, 053 | Three views, a thesis and a probability |
-| 6 Risk and explain | 060, 061, 070, 071 | Limits reject an order, the verdict is sourced and compliant |
-| 7 Surfaces | 080, 081, 082, 084 | The judge console re-runs and diffs |
-| 8 Score | 012, 014, 031, 032, 042, 043, 054, 072, 083, 090, 091, 093 | Suites and deployment are proven |
+| Batch              | Tickets                                                    | Ends when                                                    |
+| ------------------ | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| 1 Foundation       | 001, 002, 003, 092                                         | Contracts, store and CI are green                            |
+| 2 Data             | 010, 011, 013, 015                                         | One command ingests NSE quotes and three filings             |
+| 3 Retrieval        | 020, 021, 022                                              | A query returns cited passages and numeric claims            |
+| 4 Trust            | 030, 033, 040, 041                                         | A claim is verified, a rumour is quarantined, evidence opens |
+| 5 Agents           | 050, 051, 052, 053                                         | Three views, a thesis and a probability                      |
+| 6 Risk and explain | 060, 061, 070, 071                                         | Limits reject an order, the verdict is sourced and compliant |
+| 7 Surfaces         | 080, 081, 082, 084                                         | The judge console re-runs and diffs                          |
+| 8 Score            | 012, 014, 031, 032, 042, 043, 054, 072, 083, 090, 091, 093 | Suites and deployment are proven                             |
 
 ## CORE path
 
@@ -140,11 +140,12 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-013 Filing and XBRL snapshot adapter
 
+- [x] Done
 - [ ] Depends on: PRA-010, PRA-001
 - Files: `src/pramaan/data/providers/filings.py`, `data/snapshots/demo/*.jsonl`, `tests/test_filings.py`
-- Change: curated snapshot for three companies with filings and XBRL results. Parse into `Document` with page and offsets. No scraping.
-- Result: `pramaan ingest --symbol RELIANCE.NS --source snapshot` writes filings and results.
-- Verify unit: fixture parse test, offsets reconstruct the quote.
+- Change: curated snapshot for two symbols. Load records into `Document` with deterministic IDs. Passage offsets land with chunking in PRA-020; XBRL parsing lands with PRA-021. No scraping.
+- Result: `pramaan ingest --symbol DEMO.NS --source snapshot` writes the fixture filings.
+- Verify unit: fixture parse, symbol filter, as-of filter and deterministic IDs.
 - Verify live: ingest the demo snapshot and list documents.
 - Perf: n/a.
 - Tag: CORE.
@@ -162,10 +163,11 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-015 Ingest CLI and stale banner
 
+- [x] Done
 - [ ] Depends on: PRA-011, PRA-013
 - Files: `src/pramaan/cli.py`, `src/pramaan/data/ingest.py`, `tests/test_ingest.py`
-- Change: one command composes providers, dedupes and writes documents. Emits freshness metadata for the UI.
-- Result: `pramaan ingest --symbol RELIANCE.NS` populates the database; a second run is idempotent.
+- Change: one command composes providers, dedupes documents and quotes, records provider errors, and writes documents and quotes to SQLite. Prints counts and a stale flag.
+- Result: `pramaan ingest --symbol DEMO.NS --source snapshot` writes two filings; a second run leaves the count stable. NSE quotes land with `--source nse`.
 - Verify unit: orchestrator test with two fake providers.
 - Verify live: ingest twice, document count is stable.
 - Perf: under 10 s on the snapshot, first measured run, fail above 30 s.
@@ -536,13 +538,13 @@ These change an interaction and wait for operator review before merge.
 
 ## What stays unproven until built
 
-| Claim | Why it is unproven | Probe |
-|---|---|---|
-| The gateway supports structured outputs on every chosen model | No live key in the scaffold | One JSON-schema call per role |
-| NSE MCP covers filings as well as quotes | Only quote and index tools verified | `tools/list` on both servers |
-| XBRL parsing covers Indian result filings | No sample parsed yet | Three filings through PRA-021 |
-| Bhashini TTS latency is demo-safe | No credentials yet | One timed TTS call |
-| The deployed host can reach `mcp.nseindia.in` | Not deployed | `/health` from the host |
-| Cost per run is under $0.10 | No measured run | One measured run per role |
-| Citation precision reaches 0.9 | No labelled suite yet | PRA-032 and PRA-090 |
-| The firewall holds on unseen attacks | Only the known suite | Report residual risk, never claim zero |
+| Claim                                                         | Why it is unproven                  | Probe                                  |
+| ------------------------------------------------------------- | ----------------------------------- | -------------------------------------- |
+| The gateway supports structured outputs on every chosen model | No live key in the scaffold         | One JSON-schema call per role          |
+| NSE MCP covers filings as well as quotes                      | Only quote and index tools verified | `tools/list` on both servers           |
+| XBRL parsing covers Indian result filings                     | No sample parsed yet                | Three filings through PRA-021          |
+| Bhashini TTS latency is demo-safe                             | No credentials yet                  | One timed TTS call                     |
+| The deployed host can reach `mcp.nseindia.in`                 | Not deployed                        | `/health` from the host                |
+| Cost per run is under $0.10                                   | No measured run                     | One measured run per role              |
+| Citation precision reaches 0.9                                | No labelled suite yet               | PRA-032 and PRA-090                    |
+| The firewall holds on unseen attacks                          | Only the known suite                | Report residual risk, never claim zero |

@@ -14,16 +14,19 @@ from pramaan.db.repo import (
     get_document,
     init_db,
     list_events,
+    list_quotes,
     search_passages,
     upsert_claim,
     upsert_document,
     upsert_passage,
+    upsert_quote,
 )
 from pramaan.domain.ids import claim_id, document_id, new_run_id, passage_id
 from pramaan.domain.models import (
     Claim,
     Document,
     Passage,
+    Quote,
     RunContext,
     TraceEvent,
     Verification,
@@ -145,3 +148,18 @@ def test_claim_requires_an_existing_run(conn):
 
     with pytest.raises(sqlite3.IntegrityError):
         upsert_claim(conn, claim, orphan_run)
+
+
+def test_quote_roundtrip_and_idempotent_upsert(conn):
+    quote = Quote(
+        symbol=SYMBOL,
+        price=Decimal("2900.50"),
+        change_pct=1.2,
+        as_of=NOW,
+        source="nse",
+    )
+
+    upsert_quote(conn, quote)
+    upsert_quote(conn, quote)
+
+    assert list_quotes(conn, SYMBOL) == [quote]
