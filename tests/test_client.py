@@ -32,6 +32,7 @@ def test_forecaster_uses_the_anthropic_adapter():
     model = build_chat_model("forecaster", settings(api_key=SecretStr("dummy")))
     assert isinstance(model, ChatAnthropic)
     assert model.anthropic_api_url == "https://api.commandcode.ai/provider"
+    assert model.temperature is None
 
 
 def test_responses_endpoint_builds():

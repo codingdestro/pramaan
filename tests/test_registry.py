@@ -25,8 +25,13 @@ def test_endpoints_are_known():
 
 
 def test_spec_for_returns_the_configured_model():
-    assert spec_for("judge").model == "gpt-6.2-astra"
+    assert spec_for("judge").model == "deepseek/deepseek-v4-pro"
     assert spec_for("forecaster").endpoint == "messages"
+
+
+def test_analysts_use_three_model_families():
+    families = {spec_for(role).model.split("/")[0] for role in ("bull", "bear", "risk")}
+    assert len(families) == 3
 
 
 def test_context_windows_are_positive():

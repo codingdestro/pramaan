@@ -483,17 +483,17 @@ Two details matter. The gateway serves `/responses`, `/chat/completions` and `/m
 | Role | Model | Endpoint | Why this pick |
 |---|---|---|---|
 | Firewall and extraction | `deepseek/deepseek-v4-flash` | chat/completions | Cheap, 1M context, high volume |
-| Retrieval planner | `google/gemini-3.5-flash-lite` | chat/completions | Cheap and fast for query rewriting |
+| Retrieval planner | `deepseek/deepseek-v4-flash` | chat/completions | Cheap and fast for query rewriting |
 | Bull analyst | `deepseek/deepseek-v4-pro` | chat/completions | Strong reasoning on one family |
-| Bear analyst | `google/gemini-4-neon` | chat/completions | Different family, counters shared blind spots |
+| Bear analyst | `gpt-5.6-luna` | chat/completions | Different family, counters shared blind spots |
 | Risk analyst | `xai/grok-4.7` | chat/completions | Third family, adversarial posture |
-| Judge | `gpt-6.2-astra` | chat/completions | Frontier reasoning, long context |
-| Forecaster | `claude-opus-5-5` | messages | Different family from the judge, so one model does not certify its own thesis |
+| Judge | `deepseek/deepseek-v4-pro` | chat/completions | Strongest available reasoning model |
+| Forecaster | `claude-sonnet-5-5` | messages | Different family from the judge, so one model does not certify its own thesis |
 | Explainer | `gpt-5.6-luna` | chat/completions | Mid cost, clean prose |
 
 The three analysts come from three model families on purpose. Homogeneous agents converge, and convergence reads as confidence without improving accuracy. A different family on the bear side is cheaper than a better debate prompt.
 
-These are starting picks, not measured winners. The harness scores quality, latency and cost per role, and a pick that loses is replaced. Provider choice is open under the rules, and the final list goes in the declarations table.
+These are starting picks, not measured winners. The list was verified against the gateway plan on 9 December 2026. Gemini and GPT-6.2 were blocked by the plan, so the picks are the strongest available, not the ideal. The harness scores quality, latency and cost per role, and a pick that loses is replaced. Provider choice is open under the rules, and the final list goes in the declarations table.
 
 Cost controls:
 

@@ -41,10 +41,10 @@ MODELS: dict[Role, ModelSpec] = {
         note="Narrative fact extraction",
     ),
     "retrieval_planner": ModelSpec(
-        model="google/gemini-3.5-flash-lite",
+        model="deepseek/deepseek-v4-flash",
         endpoint="chat/completions",
         max_context=1_000_000,
-        note="Short query rewriting",
+        note="Cheap query rewriting",
     ),
     "bull": ModelSpec(
         model="deepseek/deepseek-v4-pro",
@@ -53,9 +53,9 @@ MODELS: dict[Role, ModelSpec] = {
         note="Strong reasoning",
     ),
     "bear": ModelSpec(
-        model="google/gemini-4-neon",
+        model="gpt-5.6-luna",
         endpoint="chat/completions",
-        max_context=1_000_000,
+        max_context=1_050_000,
         note="Different family, counters shared blind spots",
     ),
     "risk": ModelSpec(
@@ -65,13 +65,13 @@ MODELS: dict[Role, ModelSpec] = {
         note="Third family, adversarial posture",
     ),
     "judge": ModelSpec(
-        model="gpt-6.2-astra",
+        model="deepseek/deepseek-v4-pro",
         endpoint="chat/completions",
-        max_context=1_050_000,
-        note="Frontier reasoning, long context",
+        max_context=1_000_000,
+        note="Strongest available reasoning model",
     ),
     "forecaster": ModelSpec(
-        model="claude-opus-5-5",
+        model="claude-sonnet-5-5",
         endpoint="messages",
         max_context=1_000_000,
         note="Separate family from the judge",

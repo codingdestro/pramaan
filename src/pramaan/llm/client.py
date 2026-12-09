@@ -30,7 +30,6 @@ def build_model(spec: ModelSpec, settings: Settings | None = None) -> BaseChatMo
             base_url=resolved.anthropic_base_url,
             timeout=resolved.timeout_s,
             max_tokens_to_sample=resolved.max_output_tokens,
-            temperature=0,
             stop=None,
         )
     return ChatOpenAI(
