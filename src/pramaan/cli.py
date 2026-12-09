@@ -12,8 +12,10 @@ from pramaan.data.providers.base import Provider
 from pramaan.data.providers.filings import FilingSnapshotProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
 from pramaan.data.providers.registry import ProviderRegistry
-from pramaan.db.repo import connect, init_db
-from pramaan.domain.models import RawItem, TrustTier
+from pramaan.db.repo import connect, create_run, get_document, init_db, upsert_claim
+from pramaan.domain.ids import new_run_id
+from pramaan.domain.models import RawItem, RunContext, TrustTier
+from pramaan.extraction import extract_claims
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
@@ -125,6 +127,35 @@ def _cmd_retrieve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_extract(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    document = get_document(conn, args.document)
+    if document is None:
+        print(f"document not found: {args.document}")
+        return 1
+    if not document.symbols:
+        print("document has no symbol")
+        return 1
+    run_id = args.run_id or new_run_id()
+    create_run(
+        conn,
+        RunContext(
+            id=run_id,
+            symbol=document.symbols[0],
+            as_of=document.published_at,
+            mode="live",
+        ),
+    )
+    claims = extract_claims(document, run_id)
+    for claim in claims:
+        upsert_claim(conn, claim, run_id)
+        unit = claim.unit or ""
+        print(f"{claim.predicate} {claim.value} {unit} as_of={claim.as_of}")
+    print(f"run {run_id} claims {len(claims)}")
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -174,6 +205,12 @@ def build_parser() -> argparse.ArgumentParser:
     retrieve.add_argument("--db", default=DEFAULT_DB)
     retrieve.add_argument("--as-of", default=None)
     retrieve.set_defaults(func=_cmd_retrieve)
+
+    extract = sub.add_parser("extract", help="Extract numeric claims from a document")
+    extract.add_argument("--document", required=True)
+    extract.add_argument("--run-id", default=None)
+    extract.add_argument("--db", default=DEFAULT_DB)
+    extract.set_defaults(func=_cmd_extract)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

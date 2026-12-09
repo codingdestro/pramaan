@@ -1,0 +1,1 @@
+{"symbol":"DEMO.NS","tier":"exchange_filing","source":"snapshot","url":"https://example.test/demo/table","title":"Demo table","published_at":"2026-11-20T10:00:00+05:30","fetched_at":"2026-12-09T09:00:00+00:00","text":"Demo fixture table.\nMetric | Value | Unit\nRevenue | 1200 | crore\nNet Profit | 140 | crore\nEPS | 12.5 | rupees\n"}

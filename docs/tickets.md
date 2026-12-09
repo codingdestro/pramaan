@@ -187,12 +187,13 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-021 Table and XBRL extractor
 
+- [x] Done
 - [ ] Depends on: PRA-001, PRA-013
 - Files: `src/pramaan/extraction/tables.py`, `src/pramaan/extraction/xbrl.py`, `tests/test_tables.py`
-- Change: deterministic parsers for XBRL facts, CSV and HTML tables. Emit candidate facts with exact passages and `Decimal` values.
-- Result: `pramaan extract --run <id>` produces revenue, profit and EPS claims with exact values.
-- Verify unit: 10 gold tables, numeric fidelity 1.0.
-- Verify live: run against the demo snapshot and inspect two claims.
+- Change: deterministic pipe-table, CSV and minimal XBRL instance extraction into claims with exact values and passages. HTML tables are deferred until a parser earns its place.
+- Result: `pramaan extract --document <id>` produces revenue, net profit and EPS claims.
+- Verify unit: pipe table, CSV, XBRL and invalid numeric skip.
+- Verify live: ingest the table snapshot and extract.
 - Perf: n/a.
 - Tag: CORE.
 

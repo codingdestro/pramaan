@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance" xmlns:in="http://example.test/in">
+  <xbrli:context id="c1">
+    <xbrli:entity>
+      <xbrli:identifier scheme="demo">DEMO</xbrli:identifier>
+    </xbrli:entity>
+    <xbrli:period>
+      <xbrli:endDate>2026-09-30</xbrli:endDate>
+    </xbrli:period>
+  </xbrli:context>
+  <in:revenue contextRef="c1" unitRef="INR" decimals="0">12000000000</in:revenue>
+  <in:netProfit contextRef="c1" unitRef="INR" decimals="0">1400000000</in:netProfit>
+</xbrli:xbrl>
