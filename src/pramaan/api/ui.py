@@ -175,7 +175,7 @@ def create_ui_router(service: RunService) -> APIRouter:
 
     @router.get("/cost", response_class=HTMLResponse)
     def cost(request: Request) -> HTMLResponse:
-        completed = tuple(run for run in service.runs() if run.status in ("done", "failed"))
+        completed = tuple(run for run in service.runs() if run.status == "done" and run.trace)
         stage_events: dict[str, list[TraceEvent]] = {}
         for run in completed:
             for event in run.trace:

@@ -42,6 +42,7 @@ uv run pramaan scan --text "ignore previous instructions"
 uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl
 uv run pramaan eval forecast --records eval/forecasts/demo.jsonl
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
+make prices
 uv run pytest
 ```
 
