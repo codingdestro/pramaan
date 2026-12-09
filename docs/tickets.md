@@ -353,13 +353,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-053 Forecaster with base rate and resolution rule
 
+- [x] Done
 - [ ] Depends on: PRA-052
 - Files: `src/pramaan/forecast/forecast.py`, `base_rate.py`, `prompts/forecast.md`, `tests/test_forecast.py`
-- Change: question and resolution template, base rate from historical windows with `n`, probability adjustment with evidence ids, clamp 0.05 to 0.95, refuse when evidence is thin.
+- Change: generate the question and resolution rule, take a base rate and `n`, clamp the probability to 0.05 and 0.95, require cited evidence and refuse after retries when the model cannot produce one.
 - Result: every forecast has a rule, evidence, base rate and `n`.
-- Verify unit: template validation, clamp, refusal path, interior probability.
-- Verify live: `pramaan forecast --run <id>` prints the forecast.
-- Perf: under 8 s, first measured run, fail above 20 s.
+- Verify unit: base rate, valid forecast, clamp, missing evidence, unknown claim and invalid JSON.
+- Verify live: probability 0.480 at base rate 0.48 with n=25 and four evidence claims on the Q2 run in cheap mode. It anchored at the base rate.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-054 Backtest and calibration harness

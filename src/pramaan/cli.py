@@ -29,11 +29,12 @@ from pramaan.db.repo import (
     upsert_claim,
 )
 from pramaan.domain.ids import new_run_id
-from pramaan.domain.models import RawItem, RunContext, TrustTier
+from pramaan.domain.models import RawItem, Refusal, RunContext, TrustTier
 from pramaan.eval.citations import evaluate_citations
 from pramaan.eval.firewall import FirewallCase, evaluate_firewall
 from pramaan.extraction import extract_claims
 from pramaan.extraction.narrative import NarrativeExtractor
+from pramaan.forecast.forecast import build_forecaster
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
@@ -280,6 +281,44 @@ def _cmd_debate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_forecast(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    raw_claims = list_claims(conn, args.run)
+    if not raw_claims:
+        print(f"no claims for run {args.run}")
+        return 1
+    claims, conflicts = apply_conflicts(raw_claims)
+    bundle = build_bundle(claims, conflicts, symbol=claims[0].subject, as_of=datetime.now(UTC))
+    try:
+        views = build_analyst_panel().run(bundle)
+        thesis = build_judge().run(bundle, views)
+        result = build_forecaster().forecast(
+            bundle,
+            thesis,
+            base_rate=args.base_rate,
+            base_rate_n=args.base_rate_n,
+            as_of=datetime.now(UTC),
+        )
+    except MissingAPIKeyError as exc:
+        print(exc)
+        return 2
+    except (AnalystError, JudgeError) as exc:
+        print(exc)
+        return 1
+    if isinstance(result, Refusal):
+        print(f"refused {result.reason}")
+        for item in result.missing:
+            print(f"missing {item}")
+        return 1
+    print(result.question)
+    print(
+        f"probability {result.probability:.3f} base_rate {result.base_rate} n={result.base_rate_n}"
+    )
+    print(f"evidence {','.join(result.evidence)}")
+    return 0
+
+
 def _read_citation_labels(path: str) -> dict[str, bool]:
     labels: dict[str, bool] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -397,6 +436,13 @@ def build_parser() -> argparse.ArgumentParser:
     debate.add_argument("--run", required=True)
     debate.add_argument("--db", default=DEFAULT_DB)
     debate.set_defaults(func=_cmd_debate)
+
+    forecast = sub.add_parser("forecast", help="Forecast a run with a probability")
+    forecast.add_argument("--run", required=True)
+    forecast.add_argument("--base-rate", type=float, default=0.5)
+    forecast.add_argument("--base-rate-n", type=int, default=0)
+    forecast.add_argument("--db", default=DEFAULT_DB)
+    forecast.set_defaults(func=_cmd_forecast)
 
     eval_parser = sub.add_parser("eval", help="Evaluation commands")
     eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)
