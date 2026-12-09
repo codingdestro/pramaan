@@ -50,6 +50,12 @@ class Document(Contract):
     mime: str = Field(min_length=1)
     text: str = Field(min_length=1)
 
+    @model_validator(mode="after")
+    def _timestamps_aware(self) -> "Document":
+        if self.published_at.tzinfo is None or self.fetched_at.tzinfo is None:
+            raise ValueError("timestamps must be timezone-aware")
+        return self
+
 
 class Passage(Contract):
     id: str = Field(min_length=1)

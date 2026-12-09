@@ -17,6 +17,7 @@ from pramaan.domain.models import RawItem, TrustTier
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
+from pramaan.retrieval.retrieve import Retriever
 
 DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
 DEFAULT_DB = "data/pramaan.db"
@@ -114,6 +115,16 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     return 0 if not summary.errors else 1
 
 
+def _cmd_retrieve(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(UTC)
+    hits = Retriever(conn, total=args.limit).search(args.symbol, args.query, as_of)
+    for passage in hits:
+        print(f"{passage.doc_id} {passage.char_start}-{passage.char_end} {passage.text[:100]}")
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -155,6 +166,14 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--db", default=DEFAULT_DB)
     ingest.add_argument("--as-of", default=None)
     ingest.set_defaults(func=_cmd_ingest)
+
+    retrieve = sub.add_parser("retrieve", help="Search stored passages")
+    retrieve.add_argument("--symbol", required=True)
+    retrieve.add_argument("--query", required=True)
+    retrieve.add_argument("--limit", type=int, default=10)
+    retrieve.add_argument("--db", default=DEFAULT_DB)
+    retrieve.add_argument("--as-of", default=None)
+    retrieve.set_defaults(func=_cmd_retrieve)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

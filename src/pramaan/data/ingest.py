@@ -7,9 +7,10 @@ from datetime import datetime
 from pydantic import Field
 
 from pramaan.data.providers.base import Provider
-from pramaan.db.repo import upsert_document, upsert_quote
+from pramaan.db.repo import upsert_document, upsert_passage, upsert_quote
 from pramaan.domain.ids import quote_id
 from pramaan.domain.models import Contract, Document, Quote, Symbol
+from pramaan.retrieval.chunk import chunk_document
 
 
 class IngestSummary(Contract):
@@ -50,6 +51,8 @@ class IngestService:
 
         for document in documents.values():
             upsert_document(self._conn, document)
+            for passage in chunk_document(document):
+                upsert_passage(self._conn, passage)
         for quote in quotes.values():
             upsert_quote(self._conn, quote)
 

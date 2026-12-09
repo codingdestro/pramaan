@@ -4,7 +4,13 @@ from hashlib import sha256
 
 from pramaan.data.ingest import IngestService
 from pramaan.data.providers.base import ProviderHealth, ProviderResult
-from pramaan.db.repo import connect, count_documents, init_db, list_quotes
+from pramaan.db.repo import (
+    connect,
+    count_documents,
+    init_db,
+    list_quotes,
+    search_passages,
+)
 from pramaan.domain.ids import document_id
 from pramaan.domain.models import Document, Quote
 
@@ -67,6 +73,19 @@ def test_ingest_persists_documents_and_quotes(tmp_path):
     assert summary.sources == ("one",)
     assert count_documents(conn) == 1
     assert list_quotes(conn, SYMBOL) == [a_quote()]
+
+
+def test_ingest_indexes_passages(tmp_path):
+    conn = connect(tmp_path / "pramaan.db")
+    init_db(conn)
+    document = a_document("Demo revenue grew 12 percent")
+    provider = FakeProvider("one", ProviderResult(documents=(document,)))
+
+    service_with(conn, [provider]).ingest(SYMBOL, NOW)
+
+    hits = search_passages(conn, "revenue")
+    assert hits
+    assert hits[0].doc_id == document.id
 
 
 def test_ingest_dedupes_documents_across_providers(tmp_path):

@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -187,6 +188,22 @@ def upsert_passage(conn: sqlite3.Connection, passage: Passage) -> None:
     conn.commit()
 
 
+def route_documents(
+    conn: sqlite3.Connection, symbol: str, as_of: datetime, limit: int = 12
+) -> list[Document]:
+    rows = conn.execute(
+        """
+        SELECT * FROM documents
+        WHERE symbols LIKE ?
+          AND julianday(published_at) <= julianday(?)
+        ORDER BY published_at DESC, id
+        LIMIT ?
+        """,
+        (f'%"{symbol}"%', as_of.isoformat(), limit),
+    ).fetchall()
+    return [_document_from_row(row) for row in rows]
+
+
 def search_passages(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[Passage]:
     rows = conn.execute(
         """
@@ -198,6 +215,27 @@ def search_passages(conn: sqlite3.Connection, query: str, limit: int = 10) -> li
         LIMIT ?
         """,
         (query, limit),
+    ).fetchall()
+    return [_passage_from_row(row) for row in rows]
+
+
+def search_passages_in(
+    conn: sqlite3.Connection, query: str, doc_ids: Sequence[str], limit: int = 40
+) -> list[Passage]:
+    ids = list(dict.fromkeys(doc_ids))
+    if not ids:
+        return []
+    placeholders = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        f"""
+        SELECT p.id, p.doc_id, p.char_start, p.char_end, p.page, p.text
+        FROM passages_fts
+        JOIN passages p ON p.id = passages_fts.passage_id
+        WHERE passages_fts MATCH ? AND p.doc_id IN ({placeholders})
+        ORDER BY rank
+        LIMIT ?
+        """,
+        (query, *ids, limit),
     ).fetchall()
     return [_passage_from_row(row) for row in rows]
 
@@ -315,7 +353,9 @@ __all__ = [
     "list_documents",
     "list_events",
     "list_quotes",
+    "route_documents",
     "search_passages",
+    "search_passages_in",
     "upsert_claim",
     "upsert_document",
     "upsert_passage",

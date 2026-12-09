@@ -92,6 +92,23 @@ def test_document_requires_a_branded_id_and_a_symbol_suffix():
         )
 
 
+def test_document_requires_timezone_aware_timestamps():
+    with pytest.raises(ValidationError):
+        Document(
+            id=DOC,
+            tier="exchange_filing",
+            source="nse",
+            url=None,
+            title="t",
+            symbols=("RELIANCE.NS",),
+            published_at=datetime(2026, 12, 9, 12, 0),
+            fetched_at=NOW,
+            content_hash="a" * 64,
+            mime="text/plain",
+            text="x",
+        )
+
+
 def test_claim_requires_verification_and_a_known_tier():
     with pytest.raises(ValidationError):
         Claim(
