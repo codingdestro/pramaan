@@ -307,6 +307,9 @@ class TraceEvent(Contract):
     at: datetime
     duration_ms: int = Field(ge=0)
     cost_usd: float = Field(ge=0)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    cache_read_tokens: int = Field(default=0, ge=0)
 
 
 __all__ = [

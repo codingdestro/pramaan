@@ -1,5 +1,7 @@
 """Jinja and HTMX surfaces."""
 
+import math
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import cast, get_args
@@ -11,11 +13,52 @@ from pydantic import ValidationError
 
 from pramaan.api.schemas import FeedRequest, RunRequest
 from pramaan.api.service import RunService
-from pramaan.domain.models import Portfolio, Position, TrustTier
+from pramaan.domain.models import (
+    Portfolio,
+    Position,
+    TraceEvent,
+    TrustTier,
+)
+from pramaan.llm.prices import PriceBook
 from pramaan.risk import RiskLimits, drawdown, stress_suite
 
 TEMPLATES = Jinja2Templates(directory=Path(__file__).parent / "templates")
 TIERS = get_args(TrustTier)
+
+
+@dataclass(frozen=True)
+class StageCostRow:
+    stage: str
+    events: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cost_usd: float
+    p50_ms: int
+    p95_ms: int
+
+
+@dataclass(frozen=True)
+class RunCostRow:
+    id: str
+    symbol: str
+    status: str
+    probability: float | None
+    tokens: int
+    cost_usd: float
+    duration_ms: int
+    replay: bool
+
+
+def _percentile(values: list[int], p: int) -> int:
+    if not values:
+        return 0
+    ordered = sorted(values)
+    index = min(
+        len(ordered) - 1,
+        max(0, math.ceil(p / 100 * len(ordered)) - 1),
+    )
+    return ordered[index]
 
 
 def create_ui_router(service: RunService) -> APIRouter:
@@ -128,6 +171,59 @@ def create_ui_router(service: RunService) -> APIRouter:
             request,
             "partials/evidence.html",
             {"claim": claim},
+        )
+
+    @router.get("/cost", response_class=HTMLResponse)
+    def cost(request: Request) -> HTMLResponse:
+        completed = tuple(run for run in service.runs() if run.status in ("done", "failed"))
+        stage_events: dict[str, list[TraceEvent]] = {}
+        for run in completed:
+            for event in run.trace:
+                stage_events.setdefault(event.stage, []).append(event)
+        breakdown = tuple(
+            StageCostRow(
+                stage=stage,
+                events=len(events),
+                input_tokens=sum(event.input_tokens for event in events),
+                output_tokens=sum(event.output_tokens for event in events),
+                cache_read_tokens=sum(event.cache_read_tokens for event in events),
+                cost_usd=sum(event.cost_usd for event in events),
+                p50_ms=_percentile([event.duration_ms for event in events], 50),
+                p95_ms=_percentile([event.duration_ms for event in events], 95),
+            )
+            for stage, events in sorted(stage_events.items())
+        )
+        run_rows = tuple(
+            RunCostRow(
+                id=str(run.id),
+                symbol=str(run.symbol),
+                status=run.status,
+                probability=(run.verdict.probability if run.verdict else None),
+                tokens=sum(event.input_tokens + event.output_tokens for event in run.trace),
+                cost_usd=sum(event.cost_usd for event in run.trace),
+                duration_ms=sum(event.duration_ms for event in run.trace),
+                replay=run.replay,
+            )
+            for run in completed
+        )
+        durations = [row.duration_ms for row in run_rows]
+        try:
+            source = PriceBook.load().source
+        except (OSError, ValueError):
+            source = "unavailable"
+        return TEMPLATES.TemplateResponse(
+            request,
+            "cost.html",
+            {
+                "n": len(completed),
+                "total_cost": sum(row.cost_usd for row in run_rows),
+                "total_tokens": sum(row.tokens for row in run_rows),
+                "p50_ms": _percentile(durations, 50),
+                "p95_ms": _percentile(durations, 95),
+                "breakdown": breakdown,
+                "runs": run_rows,
+                "price_source": source,
+            },
         )
 
     @router.get("/risk", response_class=HTMLResponse)

@@ -1,4 +1,4 @@
-.PHONY: install test lint format ci run models smoke
+.PHONY: install test lint format ci run models prices smoke
 
 install:
 	uv sync --python 3.12
@@ -24,6 +24,9 @@ run:
 
 models:
 	uv run pramaan models
+
+prices:
+	uv run python scripts/fetch_model_prices.py
 
 smoke:
 	uv run pramaan llm-smoke --role judge

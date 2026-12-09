@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab and offline replay are in place. The graph still runs on stub nodes; the API uses the real pipeline. The cost panel, QA suite and deployment are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab, offline replay and the cost and latency panel are in place. The graph still runs on stub nodes; the API uses the real pipeline. The QA suite and deployment are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -461,6 +461,8 @@ This section satisfies the handbook requirement to list data sources. It is also
 | Marketaux or Finnhub | Entity-tagged news and sentiment | Free tier key | Minutes | Check free-tier limits and attribution. |
 | Bhashini | ASR, TTS and translation for 22 scheduled languages | API key, free for non-commercial | Real time | Used for the language bonus. |
 
+Model token prices are fetched from `https://commandcode.ai/models` by `scripts/fetch_model_prices.py` and cached in `src/pramaan/llm/prices.json`. The cost panel uses those rates, including the DeepSeek peak windows. These are vendor rates, not research claims.
+
 ### Licensing reality check
 
 This is the least glamorous finding in the research and the one most likely to sink a demo.
@@ -592,6 +594,8 @@ Out of scope, deliberately:
 │   │   └── q2.jsonl
 │   └── forecasts/
 │       └── demo.jsonl
+├── scripts/
+│   └── fetch_model_prices.py  cache official token rates
 ├── docs/
 │   ├── spec.md              target architecture and traceability
 │   └── tickets.md           PR-sized execution plan
@@ -600,6 +604,7 @@ Out of scope, deliberately:
 │   ├── cli.py               run, providers, ingest, retrieve, extract, verify, evidence
 │   ├── agents/
 │   │   ├── analysts.py      bull, bear and risk panel
+│   │   ├── base.py          chat invoker seam
 │   │   ├── bundle.py        evidence selection and caps
 │   │   └── judge.py         thesis with drivers and dissent
 │   ├── api/
@@ -610,7 +615,7 @@ Out of scope, deliberately:
 │   │   ├── service.py       run service protocol
 │   │   ├── ui.py            Jinja and HTMX routes
 │   │   ├── static/          CSS and vendored HTMX
-│   │   └── templates/       console, verdict and risk pages
+│   │   └── templates/       console, verdict, cost and risk pages
 │   ├── data/
 │   │   ├── ingest.py        provider composition and persistence
 │   │   └── providers/
@@ -644,10 +649,14 @@ Out of scope, deliberately:
 │   │   └── forecast.py      probability and resolution rule
 │   ├── llm/
 │   │   ├── registry.py      role to model, endpoint, context
+│   │   ├── prices.py        cached rates and peak windows
+│   │   ├── prices.json      fetched per-token price cache
 │   │   └── client.py        LangChain adapters for the gateway
 │   ├── observability/
 │   │   ├── trace.py         append-only run events and timing
-│   │   └── cost.py          token pricing and budget guard
+│   │   ├── cost.py          token pricing and budget guard
+│   │   ├── metered.py       records usage after each model call
+│   │   └── usage.py         thread-safe token and cost ledger
 │   ├── policy/
 │   │   ├── checker.py       phrase rules and safe enforcement
 │   │   └── rules.py         forbidden phrases and disclosures
@@ -710,12 +719,14 @@ Out of scope, deliberately:
 │   ├── test_risk.py
 │   ├── test_stress.py
 │   ├── test_replay.py
+│   ├── test_prices.py
+│   ├── test_usage.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab and offline replay are built. The cost panel, QA suite and deployment are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab, offline replay and the cost and latency panel are built. The QA suite and deployment are next.
 
 ## 22. Build plan
 

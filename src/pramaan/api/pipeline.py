@@ -55,7 +55,9 @@ from pramaan.domain.models import (
 from pramaan.explain import build_verdict, flesch_kincaid_grade, verdict_text
 from pramaan.extraction import extract_claims
 from pramaan.forecast.forecast import build_forecaster
+from pramaan.llm.prices import PriceBook
 from pramaan.llm.registry import MODELS
+from pramaan.observability.usage import UsageLedger
 from pramaan.policy import check_verdict, enforce_verdict
 from pramaan.replay import ReplayStore
 from pramaan.retrieval.chunk import chunk_document
@@ -70,7 +72,15 @@ class _Trace:
         self.events: list[TraceEvent] = []
         self._mark = perf_counter()
 
-    def add(self, stage: str) -> None:
+    def add(
+        self,
+        stage: str,
+        *,
+        cost_usd: float = 0.0,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        cache_read_tokens: int = 0,
+    ) -> None:
         now = perf_counter()
         self.events.append(
             TraceEvent(
@@ -78,7 +88,10 @@ class _Trace:
                 stage=stage,
                 at=datetime.now(UTC),
                 duration_ms=int((now - self._mark) * 1000),
-                cost_usd=0.0,
+                cost_usd=cost_usd,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cache_read_tokens=cache_read_tokens,
             )
         )
         self._mark = now
@@ -94,6 +107,10 @@ class ResearchService:
         self._db = db_path
         self._snapshot = snapshot
         self._replay = ReplayStore(replay_root)
+        try:
+            self._prices = PriceBook.load()
+        except (OSError, ValueError):
+            self._prices = PriceBook.empty()
         self._status: dict[str, RunStatus] = {}
         self._claim_signatures: dict[str, dict[tuple[str, str, str, str], str]] = {}
         self._lock = Lock()
@@ -114,6 +131,16 @@ class ResearchService:
         with self._lock:
             self._status[run_id] = replayed
         return replayed
+
+    def runs(self) -> tuple[RunStatus, ...]:
+        with self._lock:
+            known = {str(status.id): status for status in self._status.values()}
+        for stored in self._replay.all():
+            known.setdefault(
+                str(stored.id),
+                stored.model_copy(update={"replay": True}),
+            )
+        return tuple(sorted(known.values(), key=lambda status: status.as_of))
 
     def feed(self, run_id: str, request: FeedRequest) -> RunStatus | None:
         parent = self.get(run_id)
@@ -375,17 +402,40 @@ class ResearchService:
                 "no supported claims",
             )
         bundle = build_bundle(supported, conflicts, symbol=request.symbol, as_of=as_of)
-        views = build_analyst_panel().run(bundle)
-        thesis = build_judge().run(bundle, views)
-        trace.add("debate")
-        result = build_forecaster().forecast(
+        ledger = UsageLedger(self._prices)
+        views = build_analyst_panel(ledger).run(bundle)
+        panel_usage = ledger.for_stages(("bull", "bear", "risk"))
+        trace.add(
+            "panel",
+            cost_usd=panel_usage.cost_usd,
+            input_tokens=panel_usage.input_tokens,
+            output_tokens=panel_usage.output_tokens,
+            cache_read_tokens=panel_usage.cache_read_tokens,
+        )
+        thesis = build_judge(ledger).run(bundle, views)
+        judge_usage = ledger.for_stage("judge")
+        trace.add(
+            "judge",
+            cost_usd=judge_usage.cost_usd,
+            input_tokens=judge_usage.input_tokens,
+            output_tokens=judge_usage.output_tokens,
+            cache_read_tokens=judge_usage.cache_read_tokens,
+        )
+        result = build_forecaster(ledger).forecast(
             bundle,
             thesis,
             base_rate=request.base_rate,
             base_rate_n=request.base_rate_n,
             as_of=as_of,
         )
-        trace.add("forecast")
+        forecast_usage = ledger.for_stage("forecaster")
+        trace.add(
+            "forecast",
+            cost_usd=forecast_usage.cost_usd,
+            input_tokens=forecast_usage.input_tokens,
+            output_tokens=forecast_usage.output_tokens,
+            cache_read_tokens=forecast_usage.cache_read_tokens,
+        )
         if isinstance(result, Refusal):
             return RunStatus(
                 id=run_id,
@@ -395,6 +445,7 @@ class ResearchService:
                 parent_run_id=parent_run_id,
                 refusal=result,
                 trace=tuple(trace.events),
+                cost_usd=ledger.totals().cost_usd,
                 quarantined=tuple(quarantined),
                 suspicious=tuple(suspicious),
             )
@@ -410,6 +461,7 @@ class ResearchService:
             parent_run_id=parent_run_id,
             verdict=self._verdict_view(verdict),
             trace=tuple(trace.events),
+            cost_usd=ledger.totals().cost_usd,
             quarantined=tuple(quarantined),
             suspicious=tuple(suspicious),
         )

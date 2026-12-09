@@ -106,3 +106,15 @@ def test_risk_page_lists_limits_and_stress():
     assert "max position" in response.text
     assert "index:-10%" in response.text
     assert "max drawdown" in response.text
+
+
+def test_cost_panel_matches_the_trace():
+    response = client().get("/cost")
+
+    assert response.status_code == 200
+    assert "By stage" in response.text
+    assert "p50" in response.text
+    assert "0.00100000" in response.text
+    assert "15" in response.text
+    assert "ingest" in response.text
+    assert "src/pramaan/llm/prices.json" in response.text

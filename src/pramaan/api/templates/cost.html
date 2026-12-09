@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Cost · pramaan{% endblock %}
+{% block content %}
+  <h1>Cost and latency</h1>
+  <p class="muted">
+    {{ n }} run(s) · ${{ "%.8f"|format(total_cost) }} · {{ total_tokens }} tokens
+  </p>
+  <p class="muted">p50 {{ p50_ms }} ms · p95 {{ p95_ms }} ms across runs</p>
+  <div class="card">
+    <h2>By stage</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Stage</th><th>Events</th><th>Input</th><th>Output</th>
+          <th>Cache read</th><th>Cost</th><th>p50</th><th>p95</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in breakdown %}
+          <tr>
+            <td>{{ row.stage }}</td>
+            <td>{{ row.events }}</td>
+            <td>{{ row.input_tokens }}</td>
+            <td>{{ row.output_tokens }}</td>
+            <td>{{ row.cache_read_tokens }}</td>
+            <td>${{ "%.8f"|format(row.cost_usd) }}</td>
+            <td>{{ row.p50_ms }} ms</td>
+            <td>{{ row.p95_ms }} ms</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>By run</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Run</th><th>Status</th><th>Probability</th><th>Tokens</th>
+          <th>Cost</th><th>Duration</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in runs %}
+          <tr>
+            <td>
+              {{ row.id }}
+              {% if row.replay %}<span class="chip">replay</span>{% endif %}
+            </td>
+            <td>{{ row.status }}</td>
+            <td>
+              {% if row.probability is not none %}
+                {{ "%.0f"|format(row.probability * 100) }}%
+              {% else %}
+                n/a
+              {% endif %}
+            </td>
+            <td>{{ row.tokens }}</td>
+            <td>${{ "%.8f"|format(row.cost_usd) }}</td>
+            <td>{{ row.duration_ms }} ms</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="disclosure">
+    Rates come from the cached table in <code>src/pramaan/llm/prices.json</code>,
+    fetched from {{ price_source }}. DeepSeek uses off-peak rates unless the call
+    falls in 01-04 or 06-10 UTC on a weekday. Tokens come from each model response.
+  </p>
+{% endblock %}

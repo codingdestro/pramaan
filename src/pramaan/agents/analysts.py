@@ -5,11 +5,15 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
-from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
 
+from pramaan.agents.base import ChatInvoker
+from pramaan.config import Settings
 from pramaan.domain.models import AgentView, EvidenceBundle
 from pramaan.llm.client import build_chat_model
+from pramaan.llm.registry import MODELS
+from pramaan.observability.metered import MeteredChatModel
+from pramaan.observability.usage import UsageLedger
 from pramaan.util.json import parse_json_object
 
 AnalystRole = Literal["bull", "bear", "risk"]
@@ -30,7 +34,7 @@ class AnalystError(RuntimeError):
 
 
 class AnalystPanel:
-    def __init__(self, models: Mapping[AnalystRole, BaseChatModel]) -> None:
+    def __init__(self, models: Mapping[AnalystRole, ChatInvoker]) -> None:
         self._models = dict(models)
 
     def run(self, bundle: EvidenceBundle, *, retries: int = 1) -> tuple[AgentView, ...]:
@@ -39,7 +43,7 @@ class AnalystPanel:
             return tuple(futures[role].result() for role in ROLES)
 
     def _view(self, role: AnalystRole, bundle: EvidenceBundle, retries: int) -> AgentView:
-        model = self._models[role]
+        model: ChatInvoker = self._models[role]
         prompt = self._prompt(role, bundle)
         last_error: Exception | None = None
         for _ in range(retries + 1):
@@ -78,5 +82,18 @@ class AnalystPanel:
         )
 
 
-def build_analyst_panel() -> AnalystPanel:
-    return AnalystPanel({role: build_chat_model(role) for role in ROLES})
+def build_analyst_panel(ledger: UsageLedger | None = None) -> AnalystPanel:
+    if ledger is None:
+        return AnalystPanel({role: build_chat_model(role) for role in ROLES})
+    settings = Settings()
+    return AnalystPanel(
+        {
+            role: MeteredChatModel(
+                build_chat_model(role, settings),
+                stage=role,
+                model_name=(settings.cheap_model if settings.cheap_mode else MODELS[role].model),
+                ledger=ledger,
+            )
+            for role in ROLES
+        }
+    )

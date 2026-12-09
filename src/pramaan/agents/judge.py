@@ -3,11 +3,15 @@
 import json
 from collections.abc import Sequence
 
-from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
 
+from pramaan.agents.base import ChatInvoker
+from pramaan.config import Settings
 from pramaan.domain.models import AgentView, Argument, EvidenceBundle, Thesis
 from pramaan.llm.client import build_chat_model
+from pramaan.llm.registry import MODELS
+from pramaan.observability.metered import MeteredChatModel
+from pramaan.observability.usage import UsageLedger
 from pramaan.util.json import parse_json_object
 
 
@@ -21,7 +25,7 @@ def _views_disagree(views: Sequence[AgentView]) -> bool:
 
 
 class Judge:
-    def __init__(self, model: BaseChatModel) -> None:
+    def __init__(self, model: ChatInvoker) -> None:
         self._model = model
 
     def run(
@@ -114,5 +118,15 @@ class Judge:
         )
 
 
-def build_judge() -> Judge:
-    return Judge(build_chat_model("judge"))
+def build_judge(ledger: UsageLedger | None = None) -> Judge:
+    if ledger is None:
+        return Judge(build_chat_model("judge"))
+    settings = Settings()
+    return Judge(
+        MeteredChatModel(
+            build_chat_model("judge", settings),
+            stage="judge",
+            model_name=(settings.cheap_model if settings.cheap_mode else MODELS["judge"].model),
+            ledger=ledger,
+        )
+    )

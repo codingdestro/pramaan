@@ -1,0 +1,53 @@
+{
+  "source": "https://commandcode.ai/models",
+  "fetched_at": "2026-12-09T19:39:33.037598+00:00",
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "models": {
+    "claude-sonnet-5-5": {
+      "name": "Claude Sonnet 5.5",
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 10.0,
+      "cache_read_per_mtok": 0.1,
+      "peak_input_per_mtok": null,
+      "peak_output_per_mtok": null,
+      "note": ""
+    },
+    "deepseek/deepseek-v4-flash": {
+      "name": "DeepSeek V4 Flash (latest)",
+      "input_per_mtok": 0.15,
+      "output_per_mtok": 0.6,
+      "cache_read_per_mtok": 0.003,
+      "peak_input_per_mtok": 0.3,
+      "peak_output_per_mtok": 1.2,
+      "note": "Off-peak shown; peak 01-04 and 06-10 UTC, Mon-Fri"
+    },
+    "deepseek/deepseek-v4-pro": {
+      "name": "DeepSeek V4 Pro (latest)",
+      "input_per_mtok": 0.66,
+      "output_per_mtok": 1.98,
+      "cache_read_per_mtok": 0.022,
+      "peak_input_per_mtok": 1.32,
+      "peak_output_per_mtok": 3.96,
+      "note": "Off-peak shown; peak 01-04 and 06-10 UTC, Mon-Fri"
+    },
+    "gpt-5.6-luna": {
+      "name": "GPT-5.6 Luna",
+      "input_per_mtok": 0.2,
+      "output_per_mtok": 1.2,
+      "cache_read_per_mtok": 0.02,
+      "peak_input_per_mtok": null,
+      "peak_output_per_mtok": null,
+      "note": ""
+    },
+    "xai/grok-4.7": {
+      "name": "Grok 4.7",
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 6.0,
+      "cache_read_per_mtok": 0.5,
+      "peak_input_per_mtok": null,
+      "peak_output_per_mtok": null,
+      "note": ""
+    }
+  }
+}

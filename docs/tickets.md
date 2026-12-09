@@ -480,12 +480,13 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-083 Cost and latency panel
 
+- [x] Done
 - [ ] Depends on: PRA-003, PRA-080
-- Files: `src/pramaan/api/templates/cost.html`, `tests/test_cost_panel.py`
-- Change: per-run cost, tokens, p50 and p95 latency, per-stage breakdown.
+- Files: `src/pramaan/llm/prices.py`, `src/pramaan/llm/prices.json`, `src/pramaan/observability/usage.py`, `src/pramaan/observability/metered.py`, `src/pramaan/api/templates/cost.html`, `tests/test_prices.py`, `tests/test_usage.py`, `tests/test_console.py`
+- Change: fetch official per-token rates into a cached JSON, capture input, output and cache-read tokens at the model boundary, price calls with DeepSeek peak and off-peak windows, and aggregate by stage and run with p50 and p95.
 - Result: the panel matches the trace totals.
-- Verify unit: totals reconcile with the trace.
-- Verify live: one demo run.
+- Verify unit: price math, ledger, metered wrapper and panel reconciliation.
+- Verify live: `run_9401f59159fb458f` recorded 6,419 tokens and $0.00234255; the offline cost page rendered it after a restart with an empty key.
 - Perf: n/a.
 - Tag: SCORE. Review-gated.
 

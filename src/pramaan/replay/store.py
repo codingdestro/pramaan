@@ -32,6 +32,15 @@ class ReplayStore:
         except ValueError:
             return None
 
+    def all(self) -> tuple[RunStatus, ...]:
+        results: list[RunStatus] = []
+        for path in self._root.glob("run_*.json"):
+            try:
+                results.append(RunStatus.model_validate_json(path.read_text(encoding="utf-8")))
+            except ValueError:
+                continue
+        return tuple(sorted(results, key=lambda status: status.as_of))
+
     def latest(self, symbol: str) -> RunStatus | None:
         best: RunStatus | None = None
         for path in self._root.glob("run_*.json"):

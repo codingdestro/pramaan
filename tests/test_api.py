@@ -57,7 +57,7 @@ def a_verdict() -> VerdictView:
 
 class FakeService:
     def __init__(self) -> None:
-        self.runs = {
+        self._runs = {
             RUN_ID: RunStatus(id=RUN_ID, symbol="DEMO.NS", as_of=NOW, status="queued"),
             CHILD_ID: RunStatus(
                 id=CHILD_ID,
@@ -78,9 +78,12 @@ class FakeService:
                         stage="ingest",
                         at=NOW,
                         duration_ms=1,
-                        cost_usd=0.0,
+                        cost_usd=0.001,
+                        input_tokens=10,
+                        output_tokens=5,
                     ),
                 ),
+                cost_usd=0.001,
             ),
             QUARANTINE_ID: RunStatus(
                 id=QUARANTINE_ID,
@@ -93,15 +96,18 @@ class FakeService:
         }
 
     def start(self, request: RunRequest) -> RunStatus:
-        return self.runs[RUN_ID].model_copy(update={"symbol": request.symbol})
+        return self._runs[RUN_ID].model_copy(update={"symbol": request.symbol})
 
     def get(self, run_id: str) -> RunStatus | None:
-        return self.runs.get(run_id)
+        return self._runs.get(run_id)
+
+    def runs(self) -> tuple[RunStatus, ...]:
+        return tuple(self._runs.values())
 
     def feed(self, run_id: str, request: FeedRequest) -> RunStatus | None:
-        if run_id not in self.runs:
+        if run_id not in self._runs:
             return None
-        return self.runs[CHILD_ID]
+        return self._runs[CHILD_ID]
 
     def diff(self, run_id: str) -> DiffView | None:
         if run_id != CHILD_ID:
@@ -168,7 +174,7 @@ class FakeService:
         )
 
     def replay(self, run_id: str) -> RunStatus | None:
-        return self.runs.get(run_id)
+        return self._runs.get(run_id)
 
 
 def client() -> TestClient:
