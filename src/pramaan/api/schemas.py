@@ -58,6 +58,7 @@ class VerdictView(Contract):
     disclosures: tuple[str, ...] = Field(min_length=1)
     grade: float
     policy_passed: bool
+    replay: bool = False
 
 
 class RunStatus(Contract):
@@ -73,6 +74,7 @@ class RunStatus(Contract):
     error: str | None = None
     quarantined: tuple[str, ...] = ()
     suspicious: tuple[str, ...] = ()
+    replay: bool = False
 
 
 class PassageView(Contract):

@@ -4,6 +4,7 @@
   {% if verdict %}
     <article class="card">
       <h1>{{ verdict.symbol }} · {{ "%.0f"|format(verdict.probability * 100) }}%</h1>
+      {% if verdict.replay %}<p><span class="chip">offline replay</span></p>{% endif %}
       <p class="muted">
         Base rate {{ "%.0f"|format(verdict.base_rate * 100) }}% over n={{ verdict.base_rate_n }}
         · horizon {{ verdict.horizon_end }}

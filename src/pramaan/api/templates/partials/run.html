@@ -9,6 +9,7 @@
   <p>
     <strong>{{ run.id }}</strong> · {{ run.status }}
     {% if run.parent_run_id %}· child of {{ run.parent_run_id }}{% endif %}
+    {% if run.replay %}<span class="chip">replay</span>{% endif %}
   </p>
   {% if run.status in ("queued", "running") %}
     <p class="muted">Researching. This page polls until the run finishes.</p>

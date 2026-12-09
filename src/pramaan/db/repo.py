@@ -119,6 +119,11 @@ def get_document(conn: sqlite3.Connection, doc_id: str) -> Document | None:
     return None if row is None else _document_from_row(row)
 
 
+def get_document_by_hash(conn: sqlite3.Connection, content_hash: str) -> Document | None:
+    row = conn.execute("SELECT * FROM documents WHERE content_hash = ?", (content_hash,)).fetchone()
+    return None if row is None else _document_from_row(row)
+
+
 def list_documents(conn: sqlite3.Connection) -> list[Document]:
     rows = conn.execute("SELECT * FROM documents ORDER BY published_at, id").fetchall()
     return [_document_from_row(row) for row in rows]

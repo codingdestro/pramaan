@@ -12,6 +12,7 @@ from pramaan.db.repo import (
     create_run,
     get_claim,
     get_document,
+    get_document_by_hash,
     init_db,
     list_claims,
     list_events,
@@ -98,6 +99,16 @@ def test_document_roundtrip_and_idempotent_upsert(conn):
     upsert_document(conn, doc)
     assert count_documents(conn) == 1
     assert get_document(conn, doc.id) == doc
+
+
+def test_duplicate_content_is_found_by_hash(conn):
+    first = a_document()
+    second = a_document(source="other")
+    upsert_document(conn, first)
+    upsert_document(conn, second)
+
+    assert count_documents(conn) == 1
+    assert get_document_by_hash(conn, first.content_hash) == first
 
 
 def test_passage_search_uses_fts(conn):

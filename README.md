@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer and the risk tab are in place. The graph still runs on stub nodes; the API uses the real pipeline. The cost panel, replay, QA suite and deployment are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab and offline replay are in place. The graph still runs on stub nodes; the API uses the real pipeline. The cost panel, QA suite and deployment are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -651,6 +651,8 @@ Out of scope, deliberately:
 │   ├── policy/
 │   │   ├── checker.py       phrase rules and safe enforcement
 │   │   └── rules.py         forbidden phrases and disclosures
+│   ├── replay/
+│   │   └── store.py         atomic run JSON and offline load
 │   ├── retrieval/
 │   │   ├── chunk.py         word-window passages with offsets
 │   │   └── retrieve.py      routed FTS retrieval
@@ -707,12 +709,13 @@ Out of scope, deliberately:
 │   ├── test_policy.py
 │   ├── test_risk.py
 │   ├── test_stress.py
+│   ├── test_replay.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer and the risk tab are built. The cost panel, replay, QA suite and deployment are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab and offline replay are built. The cost panel, QA suite and deployment are next.
 
 ## 22. Build plan
 

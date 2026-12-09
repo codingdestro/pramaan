@@ -491,13 +491,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-084 Snapshot and replay
 
+- [x] Done
 - [ ] Depends on: PRA-080, PRA-010
-- Files: `src/pramaan/replay/store.py`, `src/pramaan/replay/render.py`, `tests/test_replay.py`
-- Change: record provider payloads, render a stored run without model calls, show an offline badge.
+- Files: `src/pramaan/replay/store.py`, `src/pramaan/api/templates/verdict.html`, `src/pramaan/api/templates/partials/run.html`, `tests/test_replay.py`
+- Change: persist a final run as JSON atomically under `data/replays`, load it on `get`, `latest_verdict` and `replay` with a replay flag, and show an offline badge. Evidence uses the stored SQLite documents and claims. No separate provider payload table.
 - Result: with the network disabled, the demo still renders the fixture run.
-- Verify unit: replay does not call a provider.
-- Verify live: disable networking and run the demo.
-- Perf: replay under 1 s, first measured run, fail above 3 s.
+- Verify unit: round trip, path traversal, service load and no provider call.
+- Verify live: `run_2b517ddc189d4fdc` stored; the server restarted with `CMD_API_KEY` empty; `/` returned the replay badge, the run returned `replay=true`, evidence and risk rendered.
+- Perf: not measured.
 - Tag: CORE. Review-gated.
 
 ---

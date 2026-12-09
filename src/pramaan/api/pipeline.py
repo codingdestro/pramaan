@@ -34,6 +34,7 @@ from pramaan.db.repo import (
     create_run,
     get_claim,
     get_document,
+    get_document_by_hash,
     init_db,
     list_claims,
     update_claim_verification,
@@ -56,6 +57,7 @@ from pramaan.extraction import extract_claims
 from pramaan.forecast.forecast import build_forecaster
 from pramaan.llm.registry import MODELS
 from pramaan.policy import check_verdict, enforce_verdict
+from pramaan.replay import ReplayStore
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.security import scan
 from pramaan.verify import apply_conflicts, verify_claims
@@ -87,9 +89,11 @@ class ResearchService:
         self,
         db_path: str = "data/pramaan.db",
         snapshot: str = "data/snapshots/demo/filings.jsonl",
+        replay_root: str = "data/replays",
     ) -> None:
         self._db = db_path
         self._snapshot = snapshot
+        self._replay = ReplayStore(replay_root)
         self._status: dict[str, RunStatus] = {}
         self._claim_signatures: dict[str, dict[tuple[str, str, str, str], str]] = {}
         self._lock = Lock()
@@ -100,7 +104,16 @@ class ResearchService:
 
     def get(self, run_id: str) -> RunStatus | None:
         with self._lock:
-            return self._status.get(run_id)
+            found = self._status.get(run_id)
+        if found is not None:
+            return found
+        stored = self._replay.load(run_id)
+        if stored is None:
+            return None
+        replayed = stored.model_copy(update={"replay": True})
+        with self._lock:
+            self._status[run_id] = replayed
+        return replayed
 
     def feed(self, run_id: str, request: FeedRequest) -> RunStatus | None:
         parent = self.get(run_id)
@@ -146,14 +159,22 @@ class ResearchService:
         )
 
     def latest_verdict(self, symbol: str) -> VerdictView | None:
+        with self._lock:
+            values = tuple(self._status.values())
         found = [
             status
-            for status in self._status.values()
+            for status in values
             if str(status.symbol) == symbol and status.verdict is not None
         ]
-        if not found:
+        if found:
+            latest = max(found, key=lambda status: status.as_of)
+            if latest.replay and latest.verdict is not None:
+                return latest.verdict.model_copy(update={"replay": True})
+            return latest.verdict
+        stored = self._replay.latest(symbol)
+        if stored is None or stored.verdict is None:
             return None
-        return max(found, key=lambda status: status.as_of).verdict
+        return stored.verdict.model_copy(update={"replay": True})
 
     def claim(self, claim_id: str) -> ClaimView | None:
         conn = connect(self._db)
@@ -218,7 +239,10 @@ class ResearchService:
         )
 
     def replay(self, run_id: str) -> RunStatus | None:
-        return self.get(run_id)
+        stored = self._replay.load(run_id)
+        if stored is None:
+            return None
+        return stored.model_copy(update={"replay": True})
 
     def _launch(self, request: RunRequest, parent_run_id: str | None) -> RunStatus:
         run_id = new_run_id()
@@ -239,6 +263,7 @@ class ResearchService:
     def _save(self, status: RunStatus) -> None:
         with self._lock:
             self._status[str(status.id)] = status
+        self._replay.save(status)
 
     def _execute(
         self,
@@ -399,6 +424,9 @@ class ResearchService:
         as_of: datetime,
     ) -> Document:
         content_hash = sha256(text.encode("utf-8")).hexdigest()
+        existing = get_document_by_hash(conn, content_hash)
+        if existing is not None:
+            return existing
         document = Document(
             id=document_id(source, None, content_hash),
             tier=tier,
