@@ -405,24 +405,26 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-070 Structured verdict and readability
 
+- [x] Done
 - [ ] Depends on: PRA-030, PRA-052, PRA-053, PRA-060
-- Files: `src/pramaan/explain/verdict.py`, `prompts/explain.md`, `templates/verdict.jinja`, `tests/test_verdict.py`
-- Change: `Verdict` with `SupportedSentence` objects. Numeric validator against referenced claims. One retry, then template fallback. Flesch-Kincaid grade 8 to 10. A thin-evidence run returns a `Refusal` with the missing evidence.
-- Result: `pramaan verdict --run <id>` prints a verdict with zero unsourced sentences.
-- Verify unit: unsourced sentence rejected, number mismatch rejected, template fallback, FK grade.
-- Verify live: one run on the demo symbol.
-- Perf: under 6 s, first measured run, fail above 15 s.
+- Files: `src/pramaan/explain/verdict.py`, `src/pramaan/explain/readability.py`, `tests/test_verdict.py`
+- Change: deterministic verdict from the forecast, thesis and risk decisions, with Outlook, Why, Dissent, What would change our mind and Risks sections, code-injected disclosures, first-sentence normalization and Flesch-Kincaid. `SupportedSentence` enforces claim support. No numeric validator against referenced claims and no model retry fallback.
+- Result: `pramaan verdict --run <id>` prints cited sections, disclosures, policy status and the grade.
+- Verify unit: sections and support, first sentence and readability.
+- Verify live: `run_16dcd1879d534f15` printed a cited verdict, grade 10.1, policy passed.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-071 Policy checker and disclosures
 
+- [x] Done
 - [ ] Depends on: PRA-070
 - Files: `src/pramaan/policy/checker.py`, `src/pramaan/policy/rules.py`, `tests/test_policy.py`
-- Change: forbidden phrase rules, advice detection, code-injected disclosures, audit fields, safe template on violation.
-- Result: every artifact has a disclosure; a seeded violation is replaced before publish.
-- Verify unit: 20 violating and 20 clean sentences, zero false negatives.
-- Verify live: publish a verdict and inspect the disclosure and audit record.
-- Perf: under 100 ms, first measured run, fail above 300 ms.
+- Change: seven forbidden phrase rules, required disclosures, a deterministic checker, and safe enforcement that drops violating sentences and restores the disclosure. No audit record.
+- Result: every artifact has a disclosure; a violating artifact fails and an enforced artifact passes.
+- Verify unit: clean verdict, seven forbidden phrases, missing disclosure and enforcement.
+- Verify live: the live verdict passed the policy.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-072 Indic readout

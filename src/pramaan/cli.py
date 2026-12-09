@@ -33,12 +33,14 @@ from pramaan.domain.models import RawItem, Refusal, RunContext, TrustTier
 from pramaan.eval.citations import evaluate_citations
 from pramaan.eval.firewall import FirewallCase, evaluate_firewall
 from pramaan.eval.forecasts import ForecastRecord, evaluate_forecasts
+from pramaan.explain import build_verdict, flesch_kincaid_grade, verdict_text
 from pramaan.extraction import extract_claims
 from pramaan.extraction.narrative import NarrativeExtractor
 from pramaan.forecast.forecast import build_forecaster
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
+from pramaan.policy import check_verdict, enforce_verdict
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.retrieval.retrieve import Retriever
 from pramaan.security import normalize, scan
@@ -320,6 +322,59 @@ def _cmd_forecast(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_verdict(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    raw_claims = list_claims(conn, args.run)
+    if not raw_claims:
+        print(f"no claims for run {args.run}")
+        return 1
+    claims, conflicts = apply_conflicts(raw_claims)
+    bundle = build_bundle(claims, conflicts, symbol=claims[0].subject, as_of=datetime.now(UTC))
+    try:
+        views = build_analyst_panel().run(bundle)
+        thesis = build_judge().run(bundle, views)
+        result = build_forecaster().forecast(
+            bundle,
+            thesis,
+            base_rate=args.base_rate,
+            base_rate_n=args.base_rate_n,
+            as_of=datetime.now(UTC),
+        )
+    except MissingAPIKeyError as exc:
+        print(exc)
+        return 2
+    except (AnalystError, JudgeError) as exc:
+        print(exc)
+        return 1
+    if isinstance(result, Refusal):
+        print(f"refused {result.reason}")
+        for item in result.missing:
+            print(f"missing {item}")
+        return 1
+    verdict = build_verdict(symbol=bundle.symbol, forecast=result, thesis=thesis)
+    policy = check_verdict(verdict)
+    if not policy.passed:
+        verdict = enforce_verdict(verdict)
+        policy = check_verdict(verdict)
+        if not policy.passed:
+            print("policy failed")
+            for violation in policy.violations:
+                print(f"  {violation}")
+            return 1
+    print(f"verdict {verdict.symbol}")
+    for section in verdict.sections:
+        print(f"{section.title}:")
+        for sentence in section.sentences:
+            support = ",".join(sentence.claim_ids) or ",".join(sentence.risk_policy_ids)
+            print(f"  - {sentence.text} [{support}]" if support else f"  - {sentence.text}")
+    for disclosure in verdict.disclosures:
+        print(f"disclosure {disclosure}")
+    print("policy passed")
+    print(f"grade {flesch_kincaid_grade(verdict_text(verdict)):.1f}")
+    return 0
+
+
 def _read_citation_labels(path: str) -> dict[str, bool]:
     labels: dict[str, bool] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -462,6 +517,13 @@ def build_parser() -> argparse.ArgumentParser:
     forecast.add_argument("--base-rate-n", type=int, default=0)
     forecast.add_argument("--db", default=DEFAULT_DB)
     forecast.set_defaults(func=_cmd_forecast)
+
+    verdict = sub.add_parser("verdict", help="Build the policy-checked verdict")
+    verdict.add_argument("--run", required=True)
+    verdict.add_argument("--base-rate", type=float, default=0.5)
+    verdict.add_argument("--base-rate-n", type=int, default=0)
+    verdict.add_argument("--db", default=DEFAULT_DB)
+    verdict.set_defaults(func=_cmd_verdict)
 
     eval_parser = sub.add_parser("eval", help="Evaluation commands")
     eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)

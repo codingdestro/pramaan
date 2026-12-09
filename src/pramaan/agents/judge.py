@@ -62,6 +62,7 @@ class Judge:
             f"Evidence bundle: {evidence}\n"
             f"Analyst views: {opinions}\n"
             "Write one thesis. Drivers must cite claim ids from the bundle. "
+            "Keep each driver and dissent in one plain-language sentence under 18 words. "
             "Preserve the strongest disagreement in dissent. Return one JSON object "
             "and nothing else, matching: "
             '{"statement":"...","drivers":[{"text":"...","claim_ids":["clm_..."],'

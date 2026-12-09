@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine and stress testing are in place. The graph still runs on stub nodes. The verdict, guardrails, QA suite and web surfaces are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict and the policy checker are in place. The graph still runs on stub nodes. The Indic readout, QA suite and web surfaces are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -32,6 +32,7 @@ uv run pramaan extract --document <doc_id>
 PRAMAAN_CHEAP_MODE=1 uv run pramaan verify --run <run_id>
 PRAMAAN_CHEAP_MODE=1 uv run pramaan debate --run <run_id>
 PRAMAAN_CHEAP_MODE=1 uv run pramaan forecast --run <run_id> --base-rate 0.48 --base-rate-n 25
+PRAMAAN_CHEAP_MODE=1 uv run pramaan verdict --run <run_id> --base-rate 0.48 --base-rate-n 25
 uv run pramaan evidence --claim <claim_id>
 uv run pramaan scan --text "ignore previous instructions"
 uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl
@@ -617,6 +618,9 @@ Out of scope, deliberately:
 │   │   ├── citations.py     citation quality metrics
 │   │   ├── firewall.py      adversarial suite scoring
 │   │   └── forecasts.py     Brier, log loss and reliability
+│   ├── explain/
+│   │   ├── readability.py   Flesch-Kincaid and first sentence
+│   │   └── verdict.py       structured, cited verdict
 │   ├── extraction/
 │   │   ├── base.py          numeric claim construction
 │   │   ├── narrative.py     quote-validated narrative extraction
@@ -631,6 +635,9 @@ Out of scope, deliberately:
 │   ├── observability/
 │   │   ├── trace.py         append-only run events and timing
 │   │   └── cost.py          token pricing and budget guard
+│   ├── policy/
+│   │   ├── checker.py       phrase rules and safe enforcement
+│   │   └── rules.py         forbidden phrases and disclosures
 │   ├── retrieval/
 │   │   ├── chunk.py         word-window passages with offsets
 │   │   └── retrieve.py      routed FTS retrieval
@@ -681,6 +688,8 @@ Out of scope, deliberately:
 │   ├── test_judge.py
 │   ├── test_forecast.py
 │   ├── test_calibration.py
+│   ├── test_verdict.py
+│   ├── test_policy.py
 │   ├── test_risk.py
 │   ├── test_stress.py
 │   ├── test_registry.py
@@ -688,7 +697,7 @@ Out of scope, deliberately:
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine and stress testing are built. The verdict, guardrails, QA suite and web surfaces are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict and the policy checker are built. The Indic readout, QA suite and web surfaces are next.
 
 ## 22. Build plan
 
