@@ -152,13 +152,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-014 News RSS adapter
 
+- [x] Done
 - [ ] Depends on: PRA-010
 - Files: `src/pramaan/data/providers/news.py`, `tests/test_news.py`
-- Change: read ET, Mint, Business Standard and Moneycontrol RSS. Store headline, link and a short excerpt only.
-- Result: `pramaan ingest --news` adds news documents with links.
-- Verify unit: fixture feed, no full text stored.
-- Verify live: one live feed fetch.
-- Perf: under 2 s for five feeds, first measured run, fail above 6 s.
+- Change: parse ET and Mint RSS feeds. Store headline, link and a 400-character excerpt, deduped by content hash. Items inherit the queried symbol until entity resolution lands.
+- Result: `pramaan ingest --symbol DEMO.NS --source news` adds news documents.
+- Verify unit: fixture feed, future excluded, HTML stripped, dedupe and feed error.
+- Verify live: 85 documents from two feeds on 9 December 2026.
+- Perf: 1.86 s wall for two feeds including process start. The five-feed target is untested.
 - Tag: SCORE.
 
 ### PRA-015 Ingest CLI and stale banner

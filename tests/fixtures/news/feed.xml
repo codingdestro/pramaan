@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Demo markets</title>
+    <item>
+      <title>Demo company posts Q2 results</title>
+      <link>https://example.test/news/1</link>
+      <pubDate>Mon, 08 Dec 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Demo company reported revenue growth of 12 percent.</p>]]></description>
+    </item>
+    <item>
+      <title>Future item</title>
+      <link>https://example.test/news/future</link>
+      <pubDate>Fri, 15 Jan 2027 09:00:00 GMT</pubDate>
+      <description>This item is after the run.</description>
+    </item>
+  </channel>
+</rss>

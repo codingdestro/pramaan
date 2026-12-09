@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from pramaan.data.ingest import IngestService
 from pramaan.data.providers.base import Provider
 from pramaan.data.providers.filings import FilingSnapshotProvider
+from pramaan.data.providers.news import NewsRssProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
 from pramaan.data.providers.registry import ProviderRegistry
 from pramaan.db.repo import connect, create_run, get_document, init_db, upsert_claim
@@ -25,6 +26,10 @@ from pramaan.retrieval.retrieve import Retriever
 
 DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
 DEFAULT_DB = "data/pramaan.db"
+DEFAULT_FEEDS = (
+    "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
+    "https://www.livemint.com/rss/markets",
+)
 
 
 def _jsonable(state: dict[str, Any]) -> dict[str, Any]:
@@ -100,6 +105,8 @@ def _build_providers(source: str, snapshot: str) -> list[Provider]:
         providers.append(NseMcpProvider())
     if source in ("snapshot", "all"):
         providers.append(FilingSnapshotProvider(snapshot))
+    if source == "news":
+        providers.append(NewsRssProvider(DEFAULT_FEEDS))
     return providers
 
 
@@ -205,7 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ingest = sub.add_parser("ingest", help="Fetch and store documents and quotes")
     ingest.add_argument("--symbol", required=True)
-    ingest.add_argument("--source", choices=["nse", "snapshot", "all"], default="all")
+    ingest.add_argument("--source", choices=["nse", "snapshot", "all", "news"], default="all")
     ingest.add_argument("--snapshot", default=DEFAULT_SNAPSHOT)
     ingest.add_argument("--db", default=DEFAULT_DB)
     ingest.add_argument("--as-of", default=None)
