@@ -1,4 +1,4 @@
-.PHONY: install test lint format run models smoke
+.PHONY: install test lint format ci run models smoke
 
 install:
 	uv sync --python 3.12
@@ -12,6 +12,12 @@ lint:
 
 format:
 	uv run ruff format .
+
+ci:
+	uv run ruff format --check .
+	uv run ruff check .
+	uv run mypy
+	uv run pytest
 
 run:
 	uv run pramaan run --symbol RELIANCE.NS
