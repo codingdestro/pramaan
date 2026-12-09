@@ -1,0 +1,446 @@
+"""In-process research pipeline used by the API."""
+
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from hashlib import sha256
+from threading import Lock
+from time import perf_counter
+
+from pramaan.agents.analysts import build_analyst_panel
+from pramaan.agents.bundle import build_bundle
+from pramaan.agents.judge import build_judge
+from pramaan.api.schemas import (
+    ClaimView,
+    DiffView,
+    FeedRequest,
+    HealthView,
+    ModelStatus,
+    PassageView,
+    RunRequest,
+    RunStatus,
+    SectionView,
+    SentenceView,
+    VerdictView,
+)
+from pramaan.config import Settings
+from pramaan.data.ingest import IngestService
+from pramaan.data.providers.filings import FilingSnapshotProvider
+from pramaan.data.providers.nse_mcp import NseMcpProvider
+from pramaan.data.providers.registry import ProviderRegistry
+from pramaan.data.providers.yfinance import YFinanceProvider
+from pramaan.db.repo import (
+    connect,
+    create_run,
+    get_claim,
+    get_document,
+    init_db,
+    list_claims,
+    list_documents,
+    update_claim_verification,
+    upsert_claim,
+    upsert_document,
+    upsert_passage,
+)
+from pramaan.domain.ids import document_id, new_run_id
+from pramaan.domain.models import (
+    Document,
+    Refusal,
+    RunContext,
+    Symbol,
+    TraceEvent,
+    TrustTier,
+    Verdict,
+)
+from pramaan.explain import build_verdict, flesch_kincaid_grade, verdict_text
+from pramaan.extraction import extract_claims
+from pramaan.forecast.forecast import build_forecaster
+from pramaan.llm.registry import MODELS
+from pramaan.policy import check_verdict, enforce_verdict
+from pramaan.retrieval.chunk import chunk_document
+from pramaan.security import scan
+from pramaan.verify import apply_conflicts, verify_claims
+
+DISCLOSURE = "Paper trading only. Research and education, not investment advice."
+
+
+class _Trace:
+    def __init__(self) -> None:
+        self.events: list[TraceEvent] = []
+        self._mark = perf_counter()
+
+    def add(self, stage: str) -> None:
+        now = perf_counter()
+        self.events.append(
+            TraceEvent(
+                seq=len(self.events),
+                stage=stage,
+                at=datetime.now(UTC),
+                duration_ms=int((now - self._mark) * 1000),
+                cost_usd=0.0,
+            )
+        )
+        self._mark = now
+
+
+class ResearchService:
+    def __init__(
+        self,
+        db_path: str = "data/pramaan.db",
+        snapshot: str = "data/snapshots/demo/filings.jsonl",
+    ) -> None:
+        self._db = db_path
+        self._snapshot = snapshot
+        self._status: dict[str, RunStatus] = {}
+        self._claim_ids: dict[str, set[str]] = {}
+        self._lock = Lock()
+        self._executor = ThreadPoolExecutor(max_workers=2)
+
+    def start(self, request: RunRequest) -> RunStatus:
+        return self._launch(request, parent_run_id=None)
+
+    def get(self, run_id: str) -> RunStatus | None:
+        with self._lock:
+            return self._status.get(run_id)
+
+    def feed(self, run_id: str, request: FeedRequest) -> RunStatus | None:
+        parent = self.get(run_id)
+        if parent is None:
+            return None
+        child = RunRequest(
+            symbol=parent.symbol,
+            as_of=parent.as_of,
+            item=request.item,
+            tier=request.tier,
+            source=request.source,
+        )
+        return self._launch(child, parent_run_id=str(parent.id))
+
+    def diff(self, run_id: str) -> DiffView | None:
+        child = self.get(run_id)
+        if child is None or child.parent_run_id is None:
+            return None
+        parent = self.get(str(child.parent_run_id))
+        if parent is None:
+            return None
+        before = parent.verdict.probability if parent.verdict else None
+        after = child.verdict.probability if child.verdict else None
+        parent_ids = self._claim_ids.get(str(parent.id), set())
+        child_ids = self._claim_ids.get(run_id, set())
+        return DiffView(
+            parent_run_id=parent.id,
+            child_run_id=child.id,
+            added_claims=tuple(sorted(child_ids - parent_ids)),
+            removed_claims=tuple(sorted(parent_ids - child_ids)),
+            probability_before=before,
+            probability_after=after,
+            quarantined=child.quarantined,
+            suspicious=child.suspicious,
+        )
+
+    def latest_verdict(self, symbol: str) -> VerdictView | None:
+        found = [
+            status
+            for status in self._status.values()
+            if str(status.symbol) == symbol and status.verdict is not None
+        ]
+        if not found:
+            return None
+        return max(found, key=lambda status: status.as_of).verdict
+
+    def claim(self, claim_id: str) -> ClaimView | None:
+        conn = connect(self._db)
+        init_db(conn)
+        claim = get_claim(conn, claim_id)
+        if claim is None:
+            return None
+        document = get_document(conn, claim.passages[0].doc_id)
+        return ClaimView(
+            id=claim.id,
+            subject=claim.subject,
+            predicate=claim.predicate,
+            value=str(claim.value),
+            unit=claim.unit,
+            as_of=claim.as_of,
+            tier=claim.tier,
+            status=claim.status,
+            passages=tuple(
+                PassageView(
+                    doc_id=passage.doc_id,
+                    char_start=passage.char_start,
+                    char_end=passage.char_end,
+                    text=passage.text,
+                    page=passage.page,
+                )
+                for passage in claim.passages
+            ),
+            title=document.title if document else None,
+            url=document.url if document else None,
+            source=document.source if document else None,
+            content_hash=document.content_hash if document else None,
+            fetched_at=document.fetched_at if document else None,
+        )
+
+    def health(self) -> HealthView:
+        registry = ProviderRegistry()
+        registry.register(NseMcpProvider())
+        registry.register(FilingSnapshotProvider(self._snapshot))
+        registry.register(YFinanceProvider())
+        providers = registry.health()
+        settings = Settings()
+        models = tuple(
+            ModelStatus(
+                role=role,
+                model=settings.cheap_model if settings.cheap_mode else spec.model,
+                endpoint=("chat/completions" if settings.cheap_mode else spec.endpoint),
+                cheap_mode=settings.cheap_mode,
+            )
+            for role, spec in MODELS.items()
+        )
+        return HealthView(
+            ok=all(provider.ok for provider in providers) and settings.api_key is not None,
+            providers=providers,
+            models=models,
+        )
+
+    def replay(self, run_id: str) -> RunStatus | None:
+        return self.get(run_id)
+
+    def _launch(self, request: RunRequest, parent_run_id: str | None) -> RunStatus:
+        run_id = new_run_id()
+        as_of = request.as_of or datetime.now(UTC)
+        if as_of.tzinfo is None:
+            as_of = as_of.replace(tzinfo=UTC)
+        status = RunStatus(
+            id=run_id,
+            symbol=request.symbol,
+            as_of=as_of,
+            status="queued",
+            parent_run_id=parent_run_id,
+        )
+        self._save(status)
+        self._executor.submit(self._execute, run_id, request, as_of, parent_run_id)
+        return status
+
+    def _save(self, status: RunStatus) -> None:
+        with self._lock:
+            self._status[str(status.id)] = status
+
+    def _execute(
+        self,
+        run_id: str,
+        request: RunRequest,
+        as_of: datetime,
+        parent_run_id: str | None,
+    ) -> None:
+        current = self.get(run_id)
+        if current is not None:
+            self._save(current.model_copy(update={"status": "running"}))
+        try:
+            result = self._run(run_id, request, as_of, parent_run_id)
+        except Exception as exc:
+            current = self.get(run_id)
+            if current is not None:
+                self._save(current.model_copy(update={"status": "failed", "error": str(exc)}))
+            return
+        self._save(result)
+
+    def _run(
+        self,
+        run_id: str,
+        request: RunRequest,
+        as_of: datetime,
+        parent_run_id: str | None,
+    ) -> RunStatus:
+        conn = connect(self._db)
+        init_db(conn)
+        create_run(
+            conn,
+            RunContext(
+                id=run_id,
+                symbol=request.symbol,
+                as_of=as_of,
+                mode="live",
+                parent_run_id=parent_run_id,
+            ),
+        )
+        trace = _Trace()
+        IngestService(conn, (FilingSnapshotProvider(self._snapshot),)).ingest(request.symbol, as_of)
+        trace.add("ingest")
+        documents = [
+            document for document in list_documents(conn) if request.symbol in document.symbols
+        ]
+        if request.item:
+            documents.append(
+                self._store_item(
+                    conn,
+                    request.symbol,
+                    request.item,
+                    request.tier,
+                    request.source,
+                    as_of,
+                )
+            )
+        kept: list[Document] = []
+        quarantined: list[str] = []
+        suspicious: list[str] = []
+        for document in documents:
+            check = scan(document.text)
+            if check.suspicious:
+                quarantined.append(document.id)
+                suspicious.extend(check.patterns)
+                continue
+            kept.append(document)
+        trace.add("scan")
+        for document in kept:
+            for claim in extract_claims(document, run_id):
+                upsert_claim(conn, claim, run_id)
+        raw = list_claims(conn, run_id)
+        trace.add("extract")
+        if not raw:
+            return self._refusal(
+                run_id,
+                request,
+                as_of,
+                trace,
+                quarantined,
+                suspicious,
+                "no extractable claims",
+            )
+        verified, conflicts = apply_conflicts(verify_claims(raw, as_of.date(), None))
+        for claim in verified:
+            update_claim_verification(conn, claim)
+        self._claim_ids[run_id] = {claim.id for claim in verified}
+        trace.add("verify")
+        supported = [claim for claim in verified if claim.status in ("supported", "contested")]
+        if not supported:
+            return self._refusal(
+                run_id,
+                request,
+                as_of,
+                trace,
+                quarantined,
+                suspicious,
+                "no supported claims",
+            )
+        bundle = build_bundle(supported, conflicts, symbol=request.symbol, as_of=as_of)
+        views = build_analyst_panel().run(bundle)
+        thesis = build_judge().run(bundle, views)
+        trace.add("debate")
+        result = build_forecaster().forecast(
+            bundle,
+            thesis,
+            base_rate=request.base_rate,
+            base_rate_n=request.base_rate_n,
+            as_of=as_of,
+        )
+        trace.add("forecast")
+        if isinstance(result, Refusal):
+            return RunStatus(
+                id=run_id,
+                symbol=request.symbol,
+                as_of=as_of,
+                status="done",
+                parent_run_id=parent_run_id,
+                refusal=result,
+                trace=tuple(trace.events),
+                quarantined=tuple(quarantined),
+                suspicious=tuple(suspicious),
+            )
+        verdict = build_verdict(symbol=request.symbol, forecast=result, thesis=thesis)
+        if not check_verdict(verdict).passed:
+            verdict = enforce_verdict(verdict)
+        trace.add("explain")
+        return RunStatus(
+            id=run_id,
+            symbol=request.symbol,
+            as_of=as_of,
+            status="done",
+            parent_run_id=parent_run_id,
+            verdict=self._verdict_view(verdict),
+            trace=tuple(trace.events),
+            quarantined=tuple(quarantined),
+            suspicious=tuple(suspicious),
+        )
+
+    def _store_item(
+        self,
+        conn: sqlite3.Connection,
+        symbol: Symbol,
+        text: str,
+        tier: TrustTier,
+        source: str,
+        as_of: datetime,
+    ) -> Document:
+        content_hash = sha256(text.encode("utf-8")).hexdigest()
+        document = Document(
+            id=document_id(source, None, content_hash),
+            tier=tier,
+            source=source,
+            url=None,
+            title=source,
+            symbols=(symbol,),
+            published_at=as_of,
+            fetched_at=as_of,
+            content_hash=content_hash,
+            mime="text/plain",
+            text=text,
+        )
+        upsert_document(conn, document)
+        for passage in chunk_document(document):
+            upsert_passage(conn, passage)
+        return document
+
+    def _refusal(
+        self,
+        run_id: str,
+        request: RunRequest,
+        as_of: datetime,
+        trace: _Trace,
+        quarantined: list[str],
+        suspicious: list[str],
+        reason: str,
+    ) -> RunStatus:
+        return RunStatus(
+            id=run_id,
+            symbol=request.symbol,
+            as_of=as_of,
+            status="done",
+            refusal=Refusal(
+                symbol=request.symbol,
+                reason=reason,
+                missing=("supported filings",),
+                admissions=(),
+                disclosures=(DISCLOSURE,),
+            ),
+            trace=tuple(trace.events),
+            quarantined=tuple(quarantined),
+            suspicious=tuple(suspicious),
+        )
+
+    def _verdict_view(self, verdict: Verdict) -> VerdictView:
+        return VerdictView(
+            symbol=verdict.symbol,
+            probability=verdict.forecast.probability,
+            base_rate=verdict.forecast.base_rate or 0.5,
+            base_rate_n=verdict.forecast.base_rate_n or 0,
+            horizon_end=verdict.forecast.horizon_end,
+            sections=tuple(
+                SectionView(
+                    title=section.title,
+                    sentences=tuple(
+                        SentenceView(
+                            text=sentence.text,
+                            kind=sentence.kind,
+                            claim_ids=sentence.claim_ids,
+                            risk_policy_ids=sentence.risk_policy_ids,
+                        )
+                        for sentence in section.sentences
+                    ),
+                )
+                for section in verdict.sections
+            ),
+            disclosures=verdict.disclosures,
+            grade=flesch_kincaid_grade(verdict_text(verdict)),
+            policy_passed=check_verdict(verdict).passed,
+        )

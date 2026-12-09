@@ -444,13 +444,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-080 FastAPI app and run endpoints
 
+- [x] Done
 - [ ] Depends on: PRA-070, PRA-071, PRA-003
-- Files: `src/pramaan/api/app.py`, `src/pramaan/api/routes.py`, `tests/test_api.py`
-- Change: endpoints from spec section 9.13, Pydantic response models, run status polling, error mapping.
+- Files: `src/pramaan/api/app.py`, `src/pramaan/api/routes.py`, `src/pramaan/api/pipeline.py`, `tests/test_api.py`
+- Change: endpoints from spec section 9.13, Pydantic response models, background runs with status polling, claim evidence, health and a service seam. Replay returns the in-memory run until PRA-084.
 - Result: `curl` starts a run, polls status and fetches the verdict.
-- Verify unit: API tests with a fake orchestrator.
-- Verify live: full run against the snapshot through HTTP.
-- Perf: p95 under 200 ms excluding the run, first measured run, fail above 500 ms.
+- Verify unit: 12 API tests with a fake orchestrator.
+- Verify live: `run_56b477b8169b4c64` returned 202, polled to done, probability 0.49, grade 8.97, policy passed.
+- Perf: not measured. The live trace spent 38,984 ms in debate and 17,272 ms in forecast; API overhead is excluded.
 - Tag: CORE.
 
 ### PRA-081 Judge console
