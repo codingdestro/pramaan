@@ -18,13 +18,16 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Foundation stage. Contracts, the SQLite store, and trace and cost are in place. The graph still runs on stub nodes. Data providers, research agents and evaluation suites are not built yet. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, and narrative extraction behind the gateway are in place. The graph still runs on stub nodes. Verification, agents, risk, policy, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
 ```bash
 uv sync
 cp .env.example .env    # set CMD_API_KEY only for live model calls
+uv run pramaan providers
+uv run pramaan ingest --symbol DEMO.NS --source snapshot
+uv run pramaan retrieve --symbol DEMO.NS --query revenue
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
 uv run pytest
 ```
@@ -563,24 +566,47 @@ Out of scope, deliberately:
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
+├── data/
+│   └── snapshots/
+│       └── demo/
+│           ├── filings.jsonl
+│           └── tables.jsonl
 ├── docs/
 │   ├── spec.md              target architecture and traceability
 │   └── tickets.md           PR-sized execution plan
 ├── src/pramaan/
 │   ├── config.py            gateway settings and CMD_API_KEY
-│   ├── cli.py               run, models, llm-smoke
+│   ├── cli.py               run, providers, quote, ingest, retrieve, extract
+│   ├── data/
+│   │   ├── ingest.py        provider composition and persistence
+│   │   └── providers/
+│   │       ├── base.py
+│   │       ├── filings.py
+│   │       ├── news.py
+│   │       ├── nse_mcp.py
+│   │       ├── registry.py
+│   │       ├── snapshot.py
+│   │       └── yfinance.py
 │   ├── db/
-│   │   ├── schema.sql       documents, passages, claims, runs, events
+│   │   ├── schema.sql       documents, passages, quotes, claims, runs, events
 │   │   └── repo.py          repositories and FTS search
 │   ├── domain/
 │   │   ├── ids.py           deterministic branded identifiers
 │   │   └── models.py        contracts and invariants
+│   ├── extraction/
+│   │   ├── base.py          numeric claim construction
+│   │   ├── narrative.py     quote-validated narrative extraction
+│   │   ├── tables.py        pipe and CSV tables
+│   │   └── xbrl.py          minimal XBRL instances
 │   ├── llm/
 │   │   ├── registry.py      role to model, endpoint, context
 │   │   └── client.py        LangChain adapters for the gateway
 │   ├── observability/
 │   │   ├── trace.py         append-only run events and timing
 │   │   └── cost.py          token pricing and budget guard
+│   ├── retrieval/
+│   │   ├── chunk.py         word-window passages with offsets
+│   │   └── retrieve.py      routed FTS retrieval
 │   └── graph/
 │       ├── state.py         ResearchState
 │       ├── nodes.py         intake, admission, research, forecast, explain
@@ -590,12 +616,21 @@ Out of scope, deliberately:
 │   ├── test_models.py
 │   ├── test_repo.py
 │   ├── test_trace.py
+│   ├── test_providers.py
+│   ├── test_nse_mcp.py
+│   ├── test_filings.py
+│   ├── test_news.py
+│   ├── test_yfinance.py
+│   ├── test_ingest.py
+│   ├── test_retrieval.py
+│   ├── test_tables.py
+│   ├── test_narrative.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-The web surfaces, data providers and evaluation suites are not built yet. They land next.
+Data providers, retrieval and deterministic extraction are built. Verification, agents, risk, policy, web surfaces and evaluation suites are next.
 
 ## 22. Build plan
 

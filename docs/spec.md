@@ -25,6 +25,8 @@ The score decides the architecture. Citations and manipulation resistance are 40
 
 ## 2. Current state and gap
 
+Phase 1 data and retrieval is implemented as of 9 December 2026. The gap table records the starting point, not the current state.
+
 The scaffold runs five deterministic nodes over Pydantic state. It proves the contracts and the graph wiring. It does not research, debate, forecast or manage risk.
 
 | Requirement | Current | Gap | Closing tickets |
@@ -174,6 +176,25 @@ class Verification(BaseModel):
     score: float = Field(ge=0, le=1)
     checked_at: datetime
     notes: tuple[str, ...] = ()
+
+
+class Quote(BaseModel):
+    symbol: Symbol
+    price: Decimal = Field(gt=0)
+    change_pct: float | None = None
+    as_of: datetime
+    source: str = Field(min_length=1)
+
+
+class Bar(BaseModel):
+    symbol: Symbol
+    date: date
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    volume: int
+    source: str
 
 
 class Claim(BaseModel):
@@ -426,7 +447,7 @@ The three analysts run in parallel with LangGraph `Send` and append to `views` w
 
 ### 9.1 Providers
 
-A provider returns documents and quotes, never claims.
+A provider returns documents, quotes and daily bars, never claims.
 
 ```python
 class Provider(Protocol):
