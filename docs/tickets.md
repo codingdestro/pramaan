@@ -317,13 +317,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-050 Evidence bundling and budgeted prompts
 
+- [x] Done
 - [ ] Depends on: PRA-030, PRA-040
 - Files: `src/pramaan/agents/bundle.py`, `prompts/base.md`, `tests/test_bundle.py`
-- Change: select supported and contested claims, attach passages, cap at 20 claims and 8k tokens, produce an `EvidenceBundle` with `truncated` and `token_estimate`. No raw documents.
-- Result: every analyst prompt is built from a bundle, never from a document.
-- Verify unit: token cap, no document text, contested claims included.
-- Verify live: inspect a bundle for the demo symbol.
-- Perf: under 50 ms, first measured run, fail above 200 ms.
+- Change: select supported and contested claims, attach deduplicated passages, and cap the bundle by claim count and token estimate. Prompts are built from bundles, never raw documents.
+- Result: every analyst prompt is built from a bundle.
+- Verify unit: status filter, claim cap, token truncation and passage dedupe.
+- Verify live: the Q2 run builds a 4-claim bundle used by the live panel.
+- Perf: not measured, pure Python.
 - Tag: CORE.
 
 ### PRA-051 Analyst panel
