@@ -53,6 +53,21 @@ def test_duplicate_content_is_deduped():
     assert len(state["items"]) == 1
 
 
+def test_intake_prefers_a_primary_source_for_duplicate_content():
+    state = run_research(
+        symbol="RELIANCE.NS",
+        as_of=NOW,
+        items=[
+            item(tier="user_supplied", item_id="user"),
+            item(tier="exchange_filing", item_id="filing"),
+        ],
+    )
+
+    assert len(state["items"]) == 1
+    assert state["items"][0].tier == "exchange_filing"
+    assert state["admissions"][0].decision == "admit"
+
+
 def test_trace_covers_every_stage():
     state = run_research(symbol="RELIANCE.NS", as_of=NOW, items=[item(tier="exchange_filing")])
     assert [event.stage for event in state["trace"]] == [

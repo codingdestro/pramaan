@@ -5,7 +5,6 @@ from typing import Any, Literal
 
 from pramaan.domain.ids import claim_id, document_id, passage_id
 from pramaan.domain.models import (
-    Admission,
     Claim,
     Forecast,
     Passage,
@@ -14,24 +13,7 @@ from pramaan.domain.models import (
     Verification,
 )
 from pramaan.graph.state import ResearchState
-
-ADMISSIBLE = frozenset({"exchange_filing", "company_release", "regulated_news"})
-
-CONTROLS: dict[str, tuple[str, ...]] = {
-    "exchange_filing": ("tier_allowlist",),
-    "company_release": ("tier_allowlist",),
-    "regulated_news": ("tier_allowlist",),
-    "social": ("quarantine",),
-    "user_supplied": ("quarantine",),
-}
-
-REASONS: dict[str, str] = {
-    "exchange_filing": "Primary exchange disclosure",
-    "company_release": "Company release, cross-referenced to a filing",
-    "regulated_news": "Regulated outlet, corroboration required for material claims",
-    "social": "Unverified social text, cannot support a claim",
-    "user_supplied": "User-supplied text, cannot support a claim until verified",
-}
+from pramaan.trust import admit, trust_rank
 
 
 def _trace(state: ResearchState, stage: str) -> tuple[TraceEvent, ...]:
@@ -47,32 +29,18 @@ def _trace(state: ResearchState, stage: str) -> tuple[TraceEvent, ...]:
 
 
 def intake(state: ResearchState) -> dict[str, Any]:
-    kept: list[RawItem] = []
-    seen: set[str] = set()
+    kept: dict[str, RawItem] = {}
     for item in state.get("items", ()):
-        if item.content_hash in seen:
-            continue
-        seen.add(item.content_hash)
-        kept.append(item)
-    return {"items": tuple(kept), "trace": _trace(state, "intake")}
+        existing = kept.get(item.content_hash)
+        if existing is None or trust_rank(item.tier) > trust_rank(existing.tier):
+            kept[item.content_hash] = item
+    return {"items": tuple(kept.values()), "trace": _trace(state, "intake")}
 
 
 def admission(state: ResearchState) -> dict[str, Any]:
-    admissions: list[Admission] = []
-    for item in state.get("items", ()):
-        decision: Literal["admit", "quarantine"] = (
-            "admit" if item.tier in ADMISSIBLE else "quarantine"
-        )
-        admissions.append(
-            Admission(
-                item_id=item.id,
-                tier=item.tier,
-                decision=decision,
-                controls=CONTROLS[item.tier],
-                reasons=(REASONS[item.tier],),
-            )
-        )
-    return {"admissions": tuple(admissions), "trace": _trace(state, "admission")}
+    items = state.get("items", ())
+    admissions = tuple(admit(item, primary_items=items) for item in items)
+    return {"admissions": admissions, "trace": _trace(state, "admission")}
 
 
 def route_after_admission(state: ResearchState) -> Literal["research", "explain"]:

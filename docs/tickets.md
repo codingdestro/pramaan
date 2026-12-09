@@ -265,12 +265,13 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-040 Admission policy v2
 
+- [x] Done
 - [ ] Depends on: PRA-001, PRA-010
 - Files: `src/pramaan/trust/admission.py`, `src/pramaan/trust/policy.py`, `tests/test_admission.py`
-- Change: tier capability table, material claim policy, explicit promotion of user-supplied items only after a primary source match.
-- Result: a social fraud claim is quarantined; a filing fraud claim is admitted; a promoted item changes state.
-- Verify unit: table-driven tests across every tier and materiality.
-- Verify live: the demo feed with three tiers.
+- Change: tier capability table, material claim policy, promotion of user-supplied items only after a primary source match, and intake that keeps the highest trust tier for duplicate content.
+- Result: a social fraud claim is quarantined, a filing fraud claim is admitted, and a promoted item is admitted.
+- Verify unit: every tier, material and non-material claims, promotion and trust rank order.
+- Verify live: social and news fraud quarantined; news product and filing admitted.
 - Perf: n/a.
 - Tag: CORE.
 

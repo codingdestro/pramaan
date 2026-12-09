@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics and the evidence command are in place. The graph still runs on stub nodes. Agents, risk, policy, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command and the trust admission policy are in place. The graph still runs on stub nodes. Agents, risk, guardrails, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -614,6 +614,9 @@ Out of scope, deliberately:
 │   ├── retrieval/
 │   │   ├── chunk.py         word-window passages with offsets
 │   │   └── retrieve.py      routed FTS retrieval
+│   ├── trust/
+│   │   ├── admission.py     tier policy and promotion
+│   │   └── policy.py        trust tiers and material terms
 │   ├── util/
 │   │   └── json.py          model response JSON parsing
 │   ├── verify/
@@ -639,12 +642,14 @@ Out of scope, deliberately:
 │   ├── test_narrative.py
 │   ├── test_verify.py
 │   ├── test_conflicts.py
+│   ├── test_citations.py
+│   ├── test_admission.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection and evidence are built. Agents, risk, policy, web surfaces and evaluation suites are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy and evidence are built. Agents, risk, guardrails, web surfaces and evaluation suites are next.
 
 ## 22. Build plan
 
