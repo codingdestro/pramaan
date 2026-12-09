@@ -34,7 +34,9 @@ def test_filing_produces_a_cited_claim_and_forecast():
     state = run_research(symbol="RELIANCE.NS", as_of=NOW, items=[item(tier="exchange_filing")])
     assert len(state["claims"]) == 1
     claim = state["claims"][0]
-    assert claim.passages[0].doc_id == "i-1"
+    assert claim.passages[0].doc_id.startswith("doc_")
+    assert claim.tier == "exchange_filing"
+    assert claim.verification.method == "span"
     assert claim.passages[0].char_end == len("auditor found fraud")
     assert state["forecast"] is not None
     assert 0 < state["forecast"].probability < 1
@@ -53,4 +55,12 @@ def test_duplicate_content_is_deduped():
 
 def test_trace_covers_every_stage():
     state = run_research(symbol="RELIANCE.NS", as_of=NOW, items=[item(tier="exchange_filing")])
-    assert state["trace"] == ("intake", "admission", "research", "forecast", "explain")
+    assert [event.stage for event in state["trace"]] == [
+        "intake",
+        "admission",
+        "research",
+        "forecast",
+        "explain",
+    ]
+    assert [event.seq for event in state["trace"]] == [0, 1, 2, 3, 4]
+    assert state["cost_usd"] == 0.0

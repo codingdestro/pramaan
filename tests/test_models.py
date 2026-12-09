@@ -4,18 +4,25 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from pramaan.domain.models import Admission, Claim, Forecast, Order, Passage, RawItem
+from pramaan.domain.models import (
+    Admission,
+    Claim,
+    Forecast,
+    Order,
+    Passage,
+    RawItem,
+    Verification,
+)
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
 
 
 def make_passage(**overrides):
     data = {
-        "doc_id": "filing-1",
+        "doc_id": "doc_0123456789abcdef",
         "char_start": 0,
         "char_end": 5,
         "text": "hello",
-        "retrieved_at": NOW,
     }
     data.update(overrides)
     return Passage(**data)
@@ -23,13 +30,15 @@ def make_passage(**overrides):
 
 def make_claim(**overrides):
     data = {
-        "id": "claim-1",
+        "id": "clm_0123456789abcdef",
         "subject": "RELIANCE.NS",
         "predicate": "revenue",
         "value": Decimal("100"),
         "as_of": date(2026, 12, 9),
+        "tier": "exchange_filing",
         "passages": (make_passage(),),
         "status": "supported",
+        "verification": Verification(method="span", score=1.0, checked_at=NOW),
     }
     data.update(overrides)
     return Claim(**data)
@@ -42,7 +51,7 @@ def make_forecast(**overrides):
         "horizon_end": date(2027, 1, 7),
         "probability": 0.62,
         "base_rate": 0.48,
-        "evidence": ("claim-1",),
+        "evidence": ("clm_0123456789abcdef",),
         "as_of": NOW,
     }
     data.update(overrides)

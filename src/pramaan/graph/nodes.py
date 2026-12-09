@@ -1,9 +1,18 @@
 """Placeholder nodes. They prove the contracts and the graph wiring, not the research."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from pramaan.domain.models import Admission, Claim, Forecast, Passage, RawItem
+from pramaan.domain.ids import claim_id, document_id, passage_id
+from pramaan.domain.models import (
+    Admission,
+    Claim,
+    Forecast,
+    Passage,
+    RawItem,
+    TraceEvent,
+    Verification,
+)
 from pramaan.graph.state import ResearchState
 
 ADMISSIBLE = frozenset({"exchange_filing", "company_release", "regulated_news"})
@@ -25,8 +34,16 @@ REASONS: dict[str, str] = {
 }
 
 
-def _trace(state: ResearchState, stage: str) -> tuple[str, ...]:
-    return state.get("trace", ()) + (stage,)
+def _trace(state: ResearchState, stage: str) -> tuple[TraceEvent, ...]:
+    events = state.get("trace", ())
+    event = TraceEvent(
+        seq=len(events),
+        stage=stage,
+        at=datetime.now(UTC),
+        duration_ms=0,
+        cost_usd=0.0,
+    )
+    return events + (event,)
 
 
 def intake(state: ResearchState) -> dict[str, Any]:
@@ -69,22 +86,30 @@ def research(state: ResearchState) -> dict[str, Any]:
     for item in state.get("items", ()):
         if item.id not in admitted:
             continue
+        doc_id = document_id(item.source, item.url, item.content_hash)
         passage = Passage(
-            doc_id=item.id,
+            id=passage_id(doc_id, 0, len(item.text)),
+            doc_id=doc_id,
             char_start=0,
             char_end=len(item.text),
             text=item.text,
-            retrieved_at=item.fetched_at,
         )
         claims.append(
             Claim(
-                id=f"claim-{item.id}",
+                id=claim_id(state["run_id"], doc_id, 0, "source_excerpt"),
                 subject=state["symbol"],
                 predicate="source_excerpt",
                 value=item.text,
                 as_of=state["as_of"].date(),
+                tier=item.tier,
                 passages=(passage,),
                 status="supported",
+                verification=Verification(
+                    method="span",
+                    score=1.0,
+                    checked_at=item.fetched_at,
+                    notes=("exact excerpt",),
+                ),
             )
         )
     return {"claims": tuple(claims), "trace": _trace(state, "research")}

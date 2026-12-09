@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import TypedDict
 
-from pramaan.domain.models import Admission, Claim, Forecast, RawItem
+from pramaan.domain.models import Admission, Claim, Forecast, RawItem, TraceEvent
 
 
 class ResearchState(TypedDict, total=False):
@@ -15,4 +15,5 @@ class ResearchState(TypedDict, total=False):
     claims: tuple[Claim, ...]
     forecast: Forecast | None
     verdict: str
-    trace: tuple[str, ...]
+    cost_usd: float
+    trace: tuple[TraceEvent, ...]

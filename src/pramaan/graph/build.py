@@ -3,10 +3,10 @@
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, cast
-from uuid import uuid4
 
 from langgraph.graph import END, START, StateGraph
 
+from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem
 from pramaan.graph import nodes
 from pramaan.graph.state import ResearchState
@@ -40,7 +40,7 @@ def run_research(
     items: Sequence[RawItem] = (),
 ) -> ResearchState:
     state: dict[str, Any] = {
-        "run_id": uuid4().hex,
+        "run_id": new_run_id(),
         "symbol": symbol,
         "as_of": as_of,
         "items": tuple(items),
@@ -48,6 +48,7 @@ def run_research(
         "claims": (),
         "forecast": None,
         "verdict": "",
+        "cost_usd": 0.0,
         "trace": (),
     }
     return cast(ResearchState, build_graph().invoke(state))
