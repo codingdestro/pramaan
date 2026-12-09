@@ -32,6 +32,7 @@ from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem, Refusal, RunContext, TrustTier
 from pramaan.eval.citations import evaluate_citations
 from pramaan.eval.firewall import FirewallCase, evaluate_firewall
+from pramaan.eval.forecasts import ForecastRecord, evaluate_forecasts
 from pramaan.extraction import extract_claims
 from pramaan.extraction.narrative import NarrativeExtractor
 from pramaan.forecast.forecast import build_forecaster
@@ -364,6 +365,24 @@ def _cmd_eval_firewall(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_forecast_records(path: str) -> list[ForecastRecord]:
+    return [
+        ForecastRecord.model_validate_json(line)
+        for line in Path(path).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def _cmd_eval_forecast(args: argparse.Namespace) -> int:
+    report = evaluate_forecasts(_read_forecast_records(args.records))
+    print(f"brier {report.brier:.3f} log_loss {report.log_loss:.3f} n={report.n}")
+    for bucket in report.reliability:
+        print(
+            f"  {bucket.lower:.1f}-{bucket.upper:.1f} n={bucket.n} observed={bucket.observed:.2f}"
+        )
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -455,6 +474,10 @@ def build_parser() -> argparse.ArgumentParser:
     firewall = eval_sub.add_parser("firewall", help="Score the adversarial suite")
     firewall.add_argument("--cases", required=True)
     firewall.set_defaults(func=_cmd_eval_firewall)
+
+    forecast_eval = eval_sub.add_parser("forecast", help="Score forecast calibration")
+    forecast_eval.add_argument("--records", required=True)
+    forecast_eval.set_defaults(func=_cmd_eval_forecast)
 
     scan_parser = sub.add_parser("scan", help="Scan text for injection patterns")
     scan_parser.add_argument("--text", required=True)

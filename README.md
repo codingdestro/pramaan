@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge and the forecaster are in place. The graph still runs on stub nodes. Risk, guardrails, web surfaces and remaining evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster and forecast calibration are in place. The graph still runs on stub nodes. The QA suite, risk, guardrails and web surfaces are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -35,6 +35,7 @@ PRAMAAN_CHEAP_MODE=1 uv run pramaan forecast --run <run_id> --base-rate 0.48 --b
 uv run pramaan evidence --claim <claim_id>
 uv run pramaan scan --text "ignore previous instructions"
 uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl
+uv run pramaan eval forecast --records eval/forecasts/demo.jsonl
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
 uv run pytest
 ```
@@ -582,8 +583,10 @@ Out of scope, deliberately:
 ├── eval/
 │   ├── adversarial/
 │   │   └── cases.jsonl
-│   └── citations/
-│       └── q2.jsonl
+│   ├── citations/
+│   │   └── q2.jsonl
+│   └── forecasts/
+│       └── demo.jsonl
 ├── docs/
 │   ├── spec.md              target architecture and traceability
 │   └── tickets.md           PR-sized execution plan
@@ -612,7 +615,8 @@ Out of scope, deliberately:
 │   │   └── models.py        contracts and invariants
 │   ├── eval/
 │   │   ├── citations.py     citation quality metrics
-│   │   └── firewall.py      adversarial suite scoring
+│   │   ├── firewall.py      adversarial suite scoring
+│   │   └── forecasts.py     Brier, log loss and reliability
 │   ├── extraction/
 │   │   ├── base.py          numeric claim construction
 │   │   ├── narrative.py     quote-validated narrative extraction
@@ -672,12 +676,13 @@ Out of scope, deliberately:
 │   ├── test_analysts.py
 │   ├── test_judge.py
 │   ├── test_forecast.py
+│   ├── test_calibration.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge and the forecaster are built. Risk, guardrails, web surfaces and remaining evaluation suites are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster and forecast calibration are built. The QA suite, risk, guardrails and web surfaces are next.
 
 ## 22. Build plan
 

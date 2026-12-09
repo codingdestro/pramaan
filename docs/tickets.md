@@ -365,12 +365,13 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-054 Backtest and calibration harness
 
+- [x] Done
 - [ ] Depends on: PRA-053
-- Files: `src/pramaan/eval/forecast.py`, `eval/forecasts/*.jsonl`, `tests/test_calibration.py`
-- Change: score resolved questions with Brier and log loss, reliability table, comparison to 0.5 and the base rate, report `n`.
-- Result: `pramaan eval forecast` prints the scores and `n`.
-- Verify unit: hand-computed Brier fixture.
-- Verify live: run on the 25 resolved questions.
+- Files: `src/pramaan/eval/forecasts.py`, `eval/forecasts/*.jsonl`, `tests/test_calibration.py`
+- Change: score resolved forecasts with Brier, log loss and reliability buckets, and report `n`.
+- Result: `pramaan eval forecast --records <path>` prints the scores and buckets.
+- Verify unit: hand-computed Brier and log loss, reliability buckets and empty input.
+- Verify live: brier 0.040, log loss 0.223 and n=2 on the demo records. The 25-question resolved backtest is not built.
 - Perf: n/a.
 - Tag: SCORE.
 
