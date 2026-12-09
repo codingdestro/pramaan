@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command and the trust admission policy are in place. The graph still runs on stub nodes. Agents, risk, guardrails, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy and injection defense are in place. The graph still runs on stub nodes. Agents, risk, guardrails, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -31,6 +31,7 @@ uv run pramaan retrieve --symbol DEMO.NS --query revenue
 uv run pramaan extract --document <doc_id>
 PRAMAAN_CHEAP_MODE=1 uv run pramaan verify --run <run_id>
 uv run pramaan evidence --claim <claim_id>
+uv run pramaan scan --text "ignore previous instructions"
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
 uv run pytest
 ```
@@ -614,6 +615,10 @@ Out of scope, deliberately:
 │   ├── retrieval/
 │   │   ├── chunk.py         word-window passages with offsets
 │   │   └── retrieve.py      routed FTS retrieval
+│   ├── security/
+│   │   ├── quarantine.py    fixed-schema untrusted reader
+│   │   ├── scanner.py       injection patterns and normalization
+│   │   └── spotlight.py     randomized delimiters
 │   ├── trust/
 │   │   ├── admission.py     tier policy and promotion
 │   │   └── policy.py        trust tiers and material terms
@@ -644,6 +649,7 @@ Out of scope, deliberately:
 │   ├── test_conflicts.py
 │   ├── test_citations.py
 │   ├── test_admission.py
+│   ├── test_injection.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py

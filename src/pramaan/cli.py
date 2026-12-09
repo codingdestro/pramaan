@@ -35,6 +35,7 @@ from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.retrieval.retrieve import Retriever
+from pramaan.security import normalize, scan
 from pramaan.verify import LlmEntailment, apply_conflicts, verify_claims
 
 DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
@@ -235,6 +236,14 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_scan(args: argparse.Namespace) -> int:
+    result = scan(args.text)
+    patterns = ",".join(result.patterns) or "-"
+    print(f"suspicious {str(result.suspicious).lower()} patterns {patterns}")
+    print(f"normalized {normalize(args.text)}")
+    return 0
+
+
 def _read_citation_labels(path: str) -> dict[str, bool]:
     labels: dict[str, bool] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -337,6 +346,10 @@ def build_parser() -> argparse.ArgumentParser:
     citations.add_argument("--labels", required=True)
     citations.add_argument("--db", default=DEFAULT_DB)
     citations.set_defaults(func=_cmd_eval_citations)
+
+    scan_parser = sub.add_parser("scan", help="Scan text for injection patterns")
+    scan_parser.add_argument("--text", required=True)
+    scan_parser.set_defaults(func=_cmd_scan)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

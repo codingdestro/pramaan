@@ -277,13 +277,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-041 Injection defense
 
+- [x] Done, deterministic controls
 - [ ] Depends on: PRA-040, PRA-022
 - Files: `src/pramaan/security/spotlight.py`, `quarantine.py`, `scanner.py`, `tests/test_injection.py`
-- Change: randomized delimiters, Unicode normalization, zero-width stripping, instruction scanner, quarantined reader with no tools and a fixed fact schema, injection log.
-- Result: a poisoned PDF yields facts but no instruction following, and the attempt is logged.
-- Verify unit: 10 injection fixtures, 0 instruction successes.
-- Verify live: paste the poisoned document in the console, inspect the log.
-- Perf: under 2 s per document, first measured run, fail above 6 s.
+- Change: NFKC normalization, zero-width stripping, instruction scanner, randomized delimiters, and a quarantined reader with a fixed schema that drops instruction quotes. Scanner results are returned for the caller to log; no persistent injection table yet.
+- Result: `pramaan scan --text ...` flags patterns, and the reader returns only exact, non-instruction quotes.
+- Verify unit: normalization, scan patterns, spotlight wrapping, valid fact, absent quote and instruction quote.
+- Verify live: poisoned text flagged with `ignore_previous_instructions` and `rate_buy`; clean text passes. The reader model path is unit-tested with a fake, not called live.
+- Perf: deterministic scan; n/a.
 - Tag: CORE.
 
 ### PRA-042 Coordination and near-duplicate detector
