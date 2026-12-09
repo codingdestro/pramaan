@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Judge console · pramaan{% endblock %}
+{% block content %}
+  <h1>Judge console</h1>
+  <p class="muted">Add an item, pick a tier, re-run, then inspect the diff, the quarantine log and the injection log.</p>
+  <form class="card" hx-post="/console/run" hx-target="#result" hx-swap="innerHTML">
+    <label>Symbol
+      <input name="symbol" value="{{ symbol }}" required>
+    </label>
+    <label>Tier
+      <select name="tier">
+        {% for tier in tiers %}<option value="{{ tier }}">{{ tier }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Item
+      <textarea name="item" rows="4" placeholder="Paste a filing excerpt, rumour or hidden instruction"></textarea>
+    </label>
+    <button type="submit">Start a run</button>
+  </form>
+  <div id="result"></div>
+  <aside id="drawer"></aside>
+{% endblock %}

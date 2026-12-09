@@ -9,12 +9,13 @@ from pydantic import Field
 from pramaan.data.providers.base import Provider
 from pramaan.db.repo import upsert_document, upsert_passage, upsert_quote
 from pramaan.domain.ids import quote_id
-from pramaan.domain.models import Contract, Document, Quote, Symbol
+from pramaan.domain.models import Contract, DocId, Document, Quote, Symbol
 from pramaan.retrieval.chunk import chunk_document
 
 
 class IngestSummary(Contract):
     documents: int = Field(ge=0)
+    document_ids: tuple[DocId, ...] = ()
     quotes: int = Field(ge=0)
     stale: bool
     errors: tuple[str, ...]
@@ -58,6 +59,7 @@ class IngestService:
 
         return IngestSummary(
             documents=len(documents),
+            document_ids=tuple(documents),
             quotes=len(quotes),
             stale=stale,
             errors=tuple(errors),

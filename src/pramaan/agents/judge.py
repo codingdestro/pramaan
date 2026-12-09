@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
 
-from pramaan.domain.models import AgentView, EvidenceBundle, Thesis
+from pramaan.domain.models import AgentView, Argument, EvidenceBundle, Thesis
 from pramaan.llm.client import build_chat_model
 from pramaan.util.json import parse_json_object
 
@@ -32,10 +32,51 @@ class Judge:
         for _ in range(retries + 1):
             response = self._model.invoke(prompt)
             try:
+                payload = parse_json_object(str(response.content))
+            except ValueError as exc:
+                last_error = exc
+                continue
+            if not payload:
+                return self._fallback(bundle, views)
+            try:
                 return self._parse(bundle, views, str(response.content))
             except (ValidationError, ValueError, JudgeError) as exc:
                 last_error = exc
         raise JudgeError(f"judge returned an invalid thesis: {last_error}")
+
+    def _fallback(self, bundle: EvidenceBundle, views: Sequence[AgentView]) -> Thesis:
+        claims = list(bundle.claims)
+        if not claims:
+            raise JudgeError("no claims to build a fallback thesis")
+        drivers = tuple(
+            Argument(
+                text=(
+                    f"{claim.predicate} is {claim.value}{' ' + claim.unit if claim.unit else ''}."
+                ),
+                claim_ids=(claim.id,),
+                kind="thesis",
+            )
+            for claim in claims[:3]
+        )
+        dissent = (
+            (
+                Argument(
+                    text="The analyst views disagree on this evidence.",
+                    claim_ids=(claims[-1].id,),
+                    kind="counter",
+                ),
+            )
+            if _views_disagree(views)
+            else ()
+        )
+        return Thesis(
+            statement="The evidence supports a cautious view.",
+            drivers=drivers,
+            dissent=dissent,
+            what_would_change_mind=("A primary filing that resolves the open questions.",),
+            evidence_gaps=("Template fallback: the judge returned an empty response.",),
+            claim_ids=tuple(claim.id for claim in claims),
+        )
 
     def _parse(self, bundle: EvidenceBundle, views: Sequence[AgentView], text: str) -> Thesis:
         payload = parse_json_object(text)
@@ -63,6 +104,7 @@ class Judge:
             f"Analyst views: {opinions}\n"
             "Write one thesis. Drivers must cite claim ids from the bundle. "
             "Keep each driver and dissent in one plain-language sentence under 18 words. "
+            "Never return an empty object. If evidence is weak, say so in evidence_gaps. "
             "Preserve the strongest disagreement in dissent. Return one JSON object "
             "and nothing else, matching: "
             '{"statement":"...","drivers":[{"text":"...","claim_ids":["clm_..."],'

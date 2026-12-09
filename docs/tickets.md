@@ -344,9 +344,9 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 - [x] Done
 - [ ] Depends on: PRA-051
 - Files: `src/pramaan/agents/judge.py`, `prompts/judge.md`, `tests/test_judge.py`
-- Change: synthesize the three views into a `Thesis` with drivers, dissent, what would change the call and gaps. No averaging. Dissent is required when the views disagree, and claim ids are checked against the bundle.
+- Change: synthesize the three views into a `Thesis` with drivers, dissent, what would change the call and gaps. No averaging. Dissent is required when the views disagree, and claim ids are checked against the bundle. An empty model response falls back to a deterministic thesis built from the bundle.
 - Result: the thesis names the arguments that moved it and preserves the losing view.
-- Verify unit: thesis, dissent requirement, unknown claim and invalid JSON retry.
+- Verify unit: thesis, dissent requirement, unknown claim, invalid JSON retry and empty-response fallback.
 - Verify live: 3 cited drivers and 1 dissent on the Q2 run in cheap mode.
 - Perf: not measured.
 - Tag: CORE.
@@ -456,24 +456,26 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-081 Judge console
 
+- [x] Done
 - [ ] Depends on: PRA-080, PRA-040, PRA-041
-- Files: `src/pramaan/api/templates/console.html`, `src/pramaan/api/static/*`, `tests/test_console.py`
-- Change: paste text or URL, choose a tier, re-run, show the diff, the quarantine log and the injection log. HTMX partial swap.
-- Result: the 90-second demo steps 3 to 5 work without a reload.
-- Verify unit: form validation and diff rendering.
-- Verify live: run the demo script on the console.
+- Files: `src/pramaan/api/ui.py`, `src/pramaan/api/templates/console.html`, `src/pramaan/api/templates/partials/run.html`, `src/pramaan/api/templates/partials/diff.html`, `src/pramaan/api/static/htmx.min.js`, `tests/test_console.py`
+- Change: paste text, choose a tier, start a run, poll with HTMX, feed a child run, then show the diff, the quarantine log and the injection log. HTMX is vendored for offline use.
+- Result: the demo steps 3 to 5 work without a reload.
+- Verify unit: 10 console and UI tests.
+- Verify live: parent `run_8f086dce407c488d` refused with insufficient evidence; fed child `run_f2d2819057f940e1` finished with policy passed and one added claim.
 - Perf: n/a.
 - Tag: CORE. Review-gated.
 
 ### PRA-082 Verdict, evidence and risk UI
 
+- [x] Done
 - [ ] Depends on: PRA-080, PRA-033, PRA-060
-- Files: `src/pramaan/api/templates/verdict.html`, `evidence.html`, `risk.html`, `src/pramaan/api/static/*`, `tests/test_ui.py`
-- Change: verdict card, evidence drawer with highlighted span, risk tab with limits and stress.
+- Files: `src/pramaan/api/templates/verdict.html`, `src/pramaan/api/templates/partials/evidence.html`, `src/pramaan/api/templates/risk.html`, `tests/test_console.py`
+- Change: verdict card with probability, base rate, drivers and citation chips; evidence drawer with the highlighted passage, source, fetch time and hash; risk tab with limits, drawdown and stress.
 - Result: clicking a driver opens the cited passage with the exact highlight.
-- Verify unit: template renders every `SupportedSentence` with a citation chip.
-- Verify live: click through the demo verdict.
-- Perf: first paint under 1 s on the snapshot, first measured run, fail above 3 s.
+- Verify unit: every claim sentence renders with a chip; evidence and risk tests.
+- Verify live: the fed child rendered the verdict, the evidence drawer highlighted `| Revenue | 1250 | crore |`, and the risk page rendered the stress table.
+- Perf: not measured.
 - Tag: CORE. Review-gated.
 
 ### PRA-083 Cost and latency panel

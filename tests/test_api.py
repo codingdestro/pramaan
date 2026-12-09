@@ -24,6 +24,7 @@ RUN_ID = "run_0123456789abcdef"
 CHILD_ID = "run_1111111111111111"
 DONE_ID = "run_2222222222222222"
 REFUSED_ID = "run_3333333333333333"
+QUARANTINE_ID = "run_4444444444444444"
 CLAIM_ID = "clm_0123456789abcdef"
 DOC_ID = "doc_0123456789abcdef"
 DISCLOSURE = "Paper trading only. Research and education, not investment advice."
@@ -81,6 +82,14 @@ class FakeService:
                     ),
                 ),
             ),
+            QUARANTINE_ID: RunStatus(
+                id=QUARANTINE_ID,
+                symbol="DEMO.NS",
+                as_of=NOW,
+                status="done",
+                quarantined=(DOC_ID,),
+                suspicious=("ignore previous instructions",),
+            ),
         }
 
     def start(self, request: RunRequest) -> RunStatus:
@@ -129,6 +138,8 @@ class FakeService:
                     text="Revenue",
                 ),
             ),
+            before="Reported ",
+            after=" grew 12%.",
             title="Demo filing",
             source="snapshot",
             content_hash="a" * 64,

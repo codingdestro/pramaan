@@ -9,13 +9,16 @@ from fastapi.staticfiles import StaticFiles
 from pramaan.api.pipeline import ResearchService
 from pramaan.api.routes import create_router
 from pramaan.api.service import RunService
+from pramaan.api.ui import create_ui_router
 
 BASE_DIR = Path(__file__).parent
 
 
 def create_app(service: RunService | None = None) -> FastAPI:
     app = FastAPI(title="pramaan", version="0.1.0")
-    app.include_router(create_router(service or ResearchService()))
+    resolved = service or ResearchService()
+    app.include_router(create_router(resolved))
+    app.include_router(create_ui_router(resolved))
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     return app
 

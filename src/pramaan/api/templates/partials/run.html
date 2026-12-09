@@ -1,0 +1,70 @@
+<div
+  id="run-{{ run.id }}"
+  {% if run.status in ("queued", "running") %}
+    hx-get="/console/run/{{ run.id }}"
+    hx-trigger="every 1s"
+    hx-swap="outerHTML"
+  {% endif %}
+>
+  <p>
+    <strong>{{ run.id }}</strong> · {{ run.status }}
+    {% if run.parent_run_id %}· child of {{ run.parent_run_id }}{% endif %}
+  </p>
+  {% if run.status in ("queued", "running") %}
+    <p class="muted">Researching. This page polls until the run finishes.</p>
+  {% elif run.status == "failed" %}
+    <p class="error">{{ run.error }}</p>
+  {% else %}
+    {% if run.verdict %}
+      <h2>{{ run.verdict.symbol }} · {{ "%.0f"|format(run.verdict.probability * 100) }}%</h2>
+      {% for section in run.verdict.sections %}
+        <h3>{{ section.title }}</h3>
+        <ul>
+          {% for sentence in section.sentences %}
+            <li>
+              {{ sentence.text }}
+              {% for cid in sentence.claim_ids %}
+                <button class="chip" hx-get="/evidence/{{ cid }}" hx-target="#drawer" hx-swap="innerHTML">{{ cid[:10] }}</button>
+              {% endfor %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+      <p class="muted">
+        grade {{ "%.1f"|format(run.verdict.grade) }}
+        · policy {{ "passed" if run.verdict.policy_passed else "failed" }}
+      </p>
+    {% elif run.refusal %}
+      <p>Refused: {{ run.refusal.reason }}</p>
+      <ul>
+        {% for item in run.refusal.missing %}<li>missing {{ item }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% if run.quarantined %}
+      <p class="error">Quarantined {{ run.quarantined|length }} document(s).</p>
+    {% endif %}
+    {% if run.suspicious %}
+      <p class="error">Injection log: {{ run.suspicious|join(", ") }}</p>
+    {% endif %}
+    <form hx-post="/console/feed/{{ run.id }}" hx-target="#result" hx-swap="innerHTML">
+      <label>Add an item and re-run
+        <textarea name="item" rows="3" required></textarea>
+      </label>
+      <label>Tier
+        <select name="tier">
+          {% for tier in tiers %}<option value="{{ tier }}">{{ tier }}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="submit">Re-run with this item</button>
+    </form>
+    {% if run.parent_run_id %}
+      <div
+        id="diff-{{ run.id }}"
+        hx-get="/console/diff/{{ run.id }}"
+        hx-trigger="load"
+        hx-target="#diff-{{ run.id }}"
+        hx-swap="innerHTML"
+      ></div>
+    {% endif %}
+  {% endif %}
+</div>

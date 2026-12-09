@@ -93,6 +93,8 @@ class ClaimView(Contract):
     tier: TrustTier
     status: ClaimStatus
     passages: tuple[PassageView, ...] = Field(min_length=1)
+    before: str = ""
+    after: str = ""
     title: str | None = None
     url: str | None = None
     source: str | None = None

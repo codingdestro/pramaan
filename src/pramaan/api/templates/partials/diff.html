@@ -1,0 +1,21 @@
+{% if diff %}
+  <div class="card">
+    <h3>Diff against {{ diff.parent_run_id }}</h3>
+    <p>Added claims: {{ diff.added_claims|join(", ") or "none" }}</p>
+    <p>Removed claims: {{ diff.removed_claims|join(", ") or "none" }}</p>
+    <p>
+      Probability
+      {{ "%.0f"|format(diff.probability_before * 100) if diff.probability_before is not none else "n/a" }}%
+      →
+      {{ "%.0f"|format(diff.probability_after * 100) if diff.probability_after is not none else "n/a" }}%
+    </p>
+    {% if diff.quarantined %}
+      <p class="error">Quarantined: {{ diff.quarantined|join(", ") }}</p>
+    {% endif %}
+    {% if diff.suspicious %}
+      <p class="error">Injection log: {{ diff.suspicious|join(", ") }}</p>
+    {% endif %}
+  </div>
+{% else %}
+  <p class="muted">No parent run to diff.</p>
+{% endif %}

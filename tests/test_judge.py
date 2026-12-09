@@ -100,6 +100,18 @@ def test_judge_returns_a_thesis():
     assert thesis.dissent
 
 
+def test_judge_falls_back_on_an_empty_response():
+    bundle = a_bundle()
+    cid = bundle.claims[0].id
+    views = (a_view("bull", cid, "positive"),)
+
+    thesis = Judge(FakeListChatModel(responses=["{}"])).run(bundle, views)
+
+    assert thesis.drivers
+    assert thesis.claim_ids == (cid,)
+    assert "Template fallback" in thesis.evidence_gaps[0]
+
+
 def test_judge_requires_dissent_when_views_disagree():
     bundle = a_bundle()
     cid = bundle.claims[0].id

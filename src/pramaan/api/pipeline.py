@@ -36,7 +36,6 @@ from pramaan.db.repo import (
     get_document,
     init_db,
     list_claims,
-    list_documents,
     update_claim_verification,
     upsert_claim,
     upsert_document,
@@ -92,7 +91,7 @@ class ResearchService:
         self._db = db_path
         self._snapshot = snapshot
         self._status: dict[str, RunStatus] = {}
-        self._claim_ids: dict[str, set[str]] = {}
+        self._claim_signatures: dict[str, dict[tuple[str, str, str, str], str]] = {}
         self._lock = Lock()
         self._executor = ThreadPoolExecutor(max_workers=2)
 
@@ -125,13 +124,21 @@ class ResearchService:
             return None
         before = parent.verdict.probability if parent.verdict else None
         after = child.verdict.probability if child.verdict else None
-        parent_ids = self._claim_ids.get(str(parent.id), set())
-        child_ids = self._claim_ids.get(run_id, set())
+        parent_signatures = self._claim_signatures.get(str(parent.id), {})
+        child_signatures = self._claim_signatures.get(run_id, {})
+        added = tuple(
+            child_signatures[signature]
+            for signature in sorted(child_signatures.keys() - parent_signatures.keys())
+        )
+        removed = tuple(
+            parent_signatures[signature]
+            for signature in sorted(parent_signatures.keys() - child_signatures.keys())
+        )
         return DiffView(
             parent_run_id=parent.id,
             child_run_id=child.id,
-            added_claims=tuple(sorted(child_ids - parent_ids)),
-            removed_claims=tuple(sorted(parent_ids - child_ids)),
+            added_claims=added,
+            removed_claims=removed,
             probability_before=before,
             probability_after=after,
             quarantined=child.quarantined,
@@ -155,6 +162,11 @@ class ResearchService:
         if claim is None:
             return None
         document = get_document(conn, claim.passages[0].doc_id)
+        passage = claim.passages[0]
+        before = (
+            document.text[max(0, passage.char_start - 200) : passage.char_start] if document else ""
+        )
+        after = document.text[passage.char_end : passage.char_end + 200] if document else ""
         return ClaimView(
             id=claim.id,
             subject=claim.subject,
@@ -174,6 +186,8 @@ class ResearchService:
                 )
                 for passage in claim.passages
             ),
+            before=before,
+            after=after,
             title=document.title if document else None,
             url=document.url if document else None,
             source=document.source if document else None,
@@ -265,11 +279,15 @@ class ResearchService:
             ),
         )
         trace = _Trace()
-        IngestService(conn, (FilingSnapshotProvider(self._snapshot),)).ingest(request.symbol, as_of)
+        summary = IngestService(conn, (FilingSnapshotProvider(self._snapshot),)).ingest(
+            request.symbol, as_of
+        )
         trace.add("ingest")
-        documents = [
-            document for document in list_documents(conn) if request.symbol in document.symbols
-        ]
+        documents: list[Document] = []
+        for doc_id in summary.document_ids:
+            document = get_document(conn, doc_id)
+            if document is not None:
+                documents.append(document)
         if request.item:
             documents.append(
                 self._store_item(
@@ -310,7 +328,15 @@ class ResearchService:
         verified, conflicts = apply_conflicts(verify_claims(raw, as_of.date(), None))
         for claim in verified:
             update_claim_verification(conn, claim)
-        self._claim_ids[run_id] = {claim.id for claim in verified}
+        self._claim_signatures[run_id] = {
+            (
+                str(claim.subject),
+                claim.predicate,
+                str(claim.value),
+                claim.as_of.isoformat(),
+            ): claim.id
+            for claim in verified
+        }
         trace.add("verify")
         supported = [claim for claim in verified if claim.status in ("supported", "contested")]
         if not supported:

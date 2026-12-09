@@ -1,0 +1,18 @@
+{% if claim %}
+  <div class="card">
+    <h3>{{ claim.predicate }} · {{ claim.value }}{% if claim.unit %} {{ claim.unit }}{% endif %}</h3>
+    <p>
+      {{ claim.before }}<mark>{{ claim.passages[0].text }}</mark>{{ claim.after }}
+    </p>
+    <p class="muted">
+      {{ claim.title or "Untitled source" }}
+      {% if claim.source %}· {{ claim.source }}{% endif %}
+      {% if claim.fetched_at %}· fetched {{ claim.fetched_at }}{% endif %}
+    </p>
+    {% if claim.content_hash %}
+      <p class="muted">sha256 {{ claim.content_hash[:16] }}…</p>
+    {% endif %}
+  </div>
+{% else %}
+  <p>Evidence not found.</p>
+{% endif %}

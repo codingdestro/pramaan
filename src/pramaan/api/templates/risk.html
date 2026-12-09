@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Risk · pramaan{% endblock %}
+{% block content %}
+  <h1>Risk</h1>
+  <p class="muted">Paper portfolio. No order leaves this system.</p>
+  <div class="card">
+    <h2>Limits</h2>
+    <ul>
+      <li>max position {{ "%.0f"|format(limits.max_position * 100) }}%</li>
+      <li>max sector {{ "%.0f"|format(limits.max_sector * 100) }}%</li>
+      <li>max new position {{ "%.0f"|format(limits.max_new_position * 100) }}%</li>
+      <li>max turnover {{ "%.0f"|format(limits.max_turnover * 100) }}%</li>
+      <li>max drawdown {{ "%.0f"|format(limits.max_drawdown * 100) }}%</li>
+      <li>cash buffer {{ "%.0f"|format(limits.cash_buffer * 100) }}%</li>
+      <li>liquidity cap {{ "%.0f"|format(limits.liquidity_cap * 100) }}% of ADV</li>
+    </ul>
+    <p class="muted">Drawdown {{ "%.1f"|format(drawdown_pct * 100) }}%</p>
+  </div>
+  <div class="card">
+    <h2>Stress</h2>
+    <table>
+      <thead>
+        <tr><th>Scenario</th><th>Loss</th><th>Loss %</th><th>NAV after</th></tr>
+      </thead>
+      <tbody>
+        {% for result in results %}
+          <tr>
+            <td>{{ result.name }}</td>
+            <td>{{ result.loss }}</td>
+            <td>{{ "%.1f"|format(result.loss_pct * 100) }}%</td>
+            <td>{{ result.nav_after }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

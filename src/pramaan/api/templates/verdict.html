@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ symbol }} · pramaan{% endblock %}
+{% block content %}
+  {% if verdict %}
+    <article class="card">
+      <h1>{{ verdict.symbol }} · {{ "%.0f"|format(verdict.probability * 100) }}%</h1>
+      <p class="muted">
+        Base rate {{ "%.0f"|format(verdict.base_rate * 100) }}% over n={{ verdict.base_rate_n }}
+        · horizon {{ verdict.horizon_end }}
+      </p>
+      {% for section in verdict.sections %}
+        <section>
+          <h2>{{ section.title }}</h2>
+          <ul>
+            {% for sentence in section.sentences %}
+              <li>
+                {{ sentence.text }}
+                {% for cid in sentence.claim_ids %}
+                  <button class="chip" hx-get="/evidence/{{ cid }}" hx-target="#drawer" hx-swap="innerHTML">{{ cid[:10] }}</button>
+                {% endfor %}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+      <p class="muted">
+        Readability grade {{ "%.1f"|format(verdict.grade) }}
+        · policy {{ "passed" if verdict.policy_passed else "failed" }}
+      </p>
+      {% for disclosure in verdict.disclosures %}
+        <p class="disclosure">{{ disclosure }}</p>
+      {% endfor %}
+    </article>
+    <aside id="drawer"></aside>
+  {% else %}
+    <div class="card">
+      <h1>{{ symbol }}</h1>
+      <p>No verdict yet. <a href="/console">Start a run in the console.</a></p>
+    </div>
+  {% endif %}
+{% endblock %}
