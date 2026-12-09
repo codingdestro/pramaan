@@ -4,6 +4,7 @@ from pramaan.llm.registry import MODELS, spec_for
 def test_all_roles_present():
     expected = {
         "firewall",
+        "extractor",
         "retrieval_planner",
         "bull",
         "bear",

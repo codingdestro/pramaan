@@ -2,6 +2,7 @@
 
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from typing import Literal
 
 from pramaan.domain.ids import claim_id
 from pramaan.domain.models import Claim, Document, Passage, Verification
@@ -30,10 +31,11 @@ def build_claim(
     document: Document,
     run_id: str,
     predicate: str,
-    value: Decimal,
+    value: Decimal | str,
     unit: str | None,
     passage: Passage,
     as_of: date | None = None,
+    method: Literal["numeric", "span"] = "numeric",
 ) -> Claim:
     return Claim(
         id=claim_id(run_id, document.id, passage.char_start, predicate),
@@ -46,7 +48,7 @@ def build_claim(
         passages=(passage,),
         status="supported",
         verification=Verification(
-            method="numeric",
+            method=method,
             score=1.0,
             checked_at=document.fetched_at,
         ),

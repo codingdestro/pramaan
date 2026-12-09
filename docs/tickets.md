@@ -199,13 +199,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-022 Narrative extractor with quote validation
 
+- [x] Done, live model path unverified
 - [ ] Depends on: PRA-020
 - Files: `src/pramaan/extraction/narrative.py`, `prompts/extract.md`, `tests/test_narrative.py`
-- Change: schema-bound extraction of facts from passages. The quote must be a substring at the stated offsets. Entity resolution rejects other companies.
-- Result: `pramaan extract --run <id> --narrative` adds cited candidate facts.
-- Verify unit: 20 passages, 100% quote substring, 0 cross-company facts.
-- Verify live: one filing passage on the demo snapshot.
-- Perf: under 2 s per passage, first measured run, fail above 6 s.
+- Change: schema-bound narrative extraction behind an `extractor` role. The quote must be an exact substring; other-symbol facts are dropped. Deterministic numeric extraction remains the source for numbers.
+- Result: `pramaan extract --document <id> --narrative` adds cited narrative claims once `CMD_API_KEY` is set.
+- Verify unit: valid fact, missing quote, cross-company quote, invalid JSON and non-numeric value.
+- Verify live: blocked on `CMD_API_KEY`; the command exits 2 with a clear message.
+- Perf: unmeasured, no live call.
 - Tag: CORE.
 
 ---

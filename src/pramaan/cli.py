@@ -16,9 +16,11 @@ from pramaan.db.repo import connect, create_run, get_document, init_db, upsert_c
 from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem, RunContext, TrustTier
 from pramaan.extraction import extract_claims
+from pramaan.extraction.narrative import NarrativeExtractor
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
+from pramaan.retrieval.chunk import chunk_document
 from pramaan.retrieval.retrieve import Retriever
 
 DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
@@ -147,7 +149,18 @@ def _cmd_extract(args: argparse.Namespace) -> int:
             mode="live",
         ),
     )
-    claims = extract_claims(document, run_id)
+    claims = list(extract_claims(document, run_id))
+    if args.narrative:
+        try:
+            model = build_chat_model("extractor")
+        except MissingAPIKeyError as exc:
+            print(exc)
+            return 2
+        extractor = NarrativeExtractor(model)
+        for passage in chunk_document(document):
+            claims.extend(extractor.extract(document, passage, run_id))
+    unique = {claim.id: claim for claim in claims}
+    claims = list(unique.values())
     for claim in claims:
         upsert_claim(conn, claim, run_id)
         unit = claim.unit or ""
@@ -209,6 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
     extract = sub.add_parser("extract", help="Extract numeric claims from a document")
     extract.add_argument("--document", required=True)
     extract.add_argument("--run-id", default=None)
+    extract.add_argument("--narrative", action="store_true")
     extract.add_argument("--db", default=DEFAULT_DB)
     extract.set_defaults(func=_cmd_extract)
 
