@@ -1,0 +1,40 @@
+{"id": "q01", "question": "What was revenue in the Q2 results?", "gold_answer": "1200", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q02", "question": "What was the Q2 revenue figure?", "gold_answer": "1200", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q03", "question": "What revenue did the company report for the quarter?", "gold_answer": "1200", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q04", "question": "What was the year-on-year revenue growth?", "gold_answer": "12", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q05", "question": "What was the operating margin?", "gold_answer": "18", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q06", "question": "What interim dividend per share did the board approve?", "gold_answer": "5", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q07", "question": "What dividend amount was approved?", "gold_answer": "5", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q08", "question": "What operating margin percentage was reported?", "gold_answer": "18", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q09", "question": "What was revenue in the Q1 results?", "gold_answer": "1070", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q10", "question": "What was the Q1 revenue figure?", "gold_answer": "1070", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q11", "question": "What was net profit in the Q1 results?", "gold_answer": "140", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q12", "question": "What net profit did the company report for the quarter?", "gold_answer": "140", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q13", "question": "How many stores were added during the quarter?", "gold_answer": "42", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q14", "question": "How many stores did the company add?", "gold_answer": "42", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q15", "question": "What was the Q1 revenue?", "gold_answer": "1070", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q16", "question": "What was the Q1 net profit?", "gold_answer": "140", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q17", "question": "What was revenue in the results table?", "gold_answer": "1200", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q18", "question": "What net profit is in the results table?", "gold_answer": "140", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q19", "question": "What EPS is in the results table?", "gold_answer": "12.5", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q20", "question": "What was the EPS figure?", "gold_answer": "12.5", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q21", "question": "What revenue does the table show?", "gold_answer": "1200", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q22", "question": "What net profit does the table show?", "gold_answer": "140", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q23", "question": "What is the earnings per share?", "gold_answer": "12.5", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q24", "question": "What is the EPS?", "gold_answer": "12.5", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q25", "question": "What was the Q2 revenue in crore?", "gold_answer": "1200", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q26", "question": "What was the Q1 revenue in crore?", "gold_answer": "1070", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q27", "question": "What was the Q2 operating margin in percent?", "gold_answer": "18", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q28", "question": "What was the interim dividend in rupees per share?", "gold_answer": "5", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q29", "question": "What was the Q1 net profit in crore?", "gold_answer": "140", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q30", "question": "How many stores were added in Q1?", "gold_answer": "42", "gold_doc": "doc_f758323139285af9", "gold_page": 1, "answerable": true}
+{"id": "q31", "question": "What was the revenue growth percentage?", "gold_answer": "12", "gold_doc": "doc_23abf8935efeea0a", "gold_page": 1, "answerable": true}
+{"id": "q32", "question": "What was the EPS in rupees?", "gold_answer": "12.5", "gold_doc": "doc_01f4716b4b42d738", "gold_page": 1, "answerable": true}
+{"id": "q33", "question": "What was cash flow from operations?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q34", "question": "What was the company's total debt?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q35", "question": "What is the promoter holding?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q36", "question": "Who is the auditor?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q37", "question": "What guidance did management give?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q38", "question": "What did the SAMPLE.NS filing announce?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q39", "question": "What did the future filing say?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}
+{"id": "q40", "question": "What is the current share price?", "gold_answer": "", "gold_doc": null, "gold_page": null, "answerable": false}

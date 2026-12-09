@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab, offline replay and the cost and latency panel are in place. The graph still runs on stub nodes; the API uses the real pipeline. The QA suite and deployment are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab, offline replay, the cost and latency panel, the filing QA suite, the pre-demo health checks and the demo script are in place. The graph still runs on stub nodes; the API uses the real pipeline. Deployment is skipped by request. The remaining work is the final demo rehearsal. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -42,6 +42,9 @@ uv run pramaan evidence --claim <claim_id>
 uv run pramaan scan --text "ignore previous instructions"
 uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl
 uv run pramaan eval forecast --records eval/forecasts/demo.jsonl
+uv run pramaan ingest --symbol DEMO.NS --source snapshot --db data/qa.db
+uv run pramaan ingest --symbol DEMO.NS --source snapshot --snapshot data/snapshots/demo/tables.jsonl --db data/qa.db
+PRAMAAN_CHEAP_MODE=1 uv run pramaan eval qa --questions eval/filing_qa/questions.jsonl --db data/qa.db
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
 make prices
 uv run pytest
@@ -541,6 +544,8 @@ The harness runs outside the demo path and is the thing we rerun after every cha
 | Explainability | 5 sample verdicts | Reading level, glossary coverage, time to answer | Raw analyst transcript |
 | Engineering | Every demo run | p50 and p95 latency, cost per analysis, trace completeness | None |
 
+Measured on the synthetic three-document fixture on 9 Dec 2026: QA `n=40`, accuracy 1.000, citation precision 1.000, citation recall 1.000, 8 refusals. The full-context baseline tied. The fixture is small, so this is a plumbing check, not evidence of real-world accuracy. Citations are scored at document level because the fixture passages have no page numbers.
+
 Honest reporting rules:
 
 - Report n with every score.
@@ -594,6 +599,8 @@ Out of scope, deliberately:
 │   │   └── cases.jsonl
 │   ├── citations/
 │   │   └── q2.jsonl
+│   ├── filing_qa/
+│   │   └── questions.jsonl
 │   └── forecasts/
 │       └── demo.jsonl
 ├── scripts/
@@ -638,7 +645,8 @@ Out of scope, deliberately:
 │   ├── eval/
 │   │   ├── citations.py     citation quality metrics
 │   │   ├── firewall.py      adversarial suite scoring
-│   │   └── forecasts.py     Brier, log loss and reliability
+│   │   ├── forecasts.py     Brier, log loss and reliability
+│   │   └── qa.py            filing QA accuracy and citations
 │   ├── explain/
 │   │   ├── readability.py   Flesch-Kincaid and first sentence
 │   │   └── verdict.py       structured, cited verdict
@@ -716,6 +724,7 @@ Out of scope, deliberately:
 │   ├── test_analysts.py
 │   ├── test_api.py
 │   ├── test_health.py
+│   ├── test_qa_eval.py
 │   ├── test_console.py
 │   ├── test_judge.py
 │   ├── test_forecast.py
@@ -732,7 +741,7 @@ Out of scope, deliberately:
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab, offline replay and the cost and latency panel are built. The QA suite and deployment are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel, the judge, the forecaster, forecast calibration, the deterministic risk engine, stress testing, the structured verdict, the policy checker, the FastAPI run surface, the judge console, the verdict card, the evidence drawer, the risk tab, offline replay, the cost and latency panel, the filing QA suite, the pre-demo health checks and the demo script are built. Deployment is skipped by request. The remaining work is the final demo rehearsal.
 
 ## 22. Build plan
 

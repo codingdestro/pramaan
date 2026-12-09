@@ -508,12 +508,13 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-090 Filing QA suite
 
+- [x] Done
 - [ ] Depends on: PRA-020, PRA-030, PRA-032
-- Files: `eval/filing_qa/*.jsonl`, `src/pramaan/eval/qa.py`, `tests/test_qa_eval.py`
-- Change: 40 questions with gold answers and page references, run through the pipeline, score accuracy, citation precision and recall.
-- Result: `pramaan eval qa` prints all metrics with `n`.
-- Verify unit: suite schema and gold refs.
-- Verify live: run against the snapshot and the single-agent RAG baseline.
+- Files: `eval/filing_qa/questions.jsonl`, `src/pramaan/eval/qa.py`, `tests/test_qa_eval.py`
+- Change: 40 questions with gold answers, doc ids and page refs, retrieval QA with citations, a full-context single-agent baseline, numeric matching, and citation precision and recall. `pramaan eval qa` prints both reports with `n`.
+- Result: the command prints all metrics with `n`.
+- Verify unit: 40-question schema, gold reference integrity, numeric matching, citation filtering and both runners with fakes.
+- Verify live: `qa n=40 accuracy=1.000 citation_precision=1.000 citation_recall=1.000 refused=8`; the baseline tied at 1.000. The synthetic three-document fixture is easy, and citations are scored at document level because the passages have no page numbers.
 - Perf: n/a.
 - Tag: SCORE.
 
@@ -531,11 +532,11 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-092 CI
 
-- [x] Done, local `make ci` green
+- [x] Done, local `make ci` green, including the QA suite unit tests
 - [ ] Verified in GitHub Actions, no remote exists
 - [ ] Depends on: PRA-001, PRA-002, PRA-003
 - Files: `.github/workflows/ci.yml`, `Makefile`
-- Change: ruff format check, ruff check, mypy and pytest on every push. The eval smoke step lands with PRA-090.
+- Change: ruff format check, ruff check, mypy and pytest on every push. The live QA eval stays manual because it needs a model key.
 - Result: a pull request shows a green check.
 - Verify unit: `make lint test`.
 - Verify live: push a branch and watch the workflow.
@@ -544,13 +545,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-093 Deployment
 
+- [ ] Skipped by request. No Docker or deploy target in this run.
 - [ ] Depends on: PRA-080, PRA-084
 - Files: `Dockerfile`, `.dockerignore`, `docs/deploy.md`
 - Change: container with the snapshot, environment variables, outbound MCP check, `/health` probe.
-- Result: a public URL serves the verdict and the console.
-- Verify unit: container builds locally.
-- Verify live: `/health` returns 200 with every provider status.
-- Perf: cold start under 30 s, fail above 60 s.
+- Result: not built.
+- Verify unit: not run.
+- Verify live: not run.
+- Perf: not measured.
 - Tag: REL.
 
 ---

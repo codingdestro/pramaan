@@ -33,6 +33,13 @@ from pramaan.domain.models import RawItem, Refusal, RunContext, TrustTier
 from pramaan.eval.citations import evaluate_citations
 from pramaan.eval.firewall import FirewallCase, evaluate_firewall
 from pramaan.eval.forecasts import ForecastRecord, evaluate_forecasts
+from pramaan.eval.qa import (
+    BaselineQa,
+    QaReport,
+    RetrievalQa,
+    evaluate_qa,
+    load_questions,
+)
 from pramaan.explain import build_verdict, flesch_kincaid_grade, verdict_text
 from pramaan.extraction import extract_claims
 from pramaan.extraction.narrative import NarrativeExtractor
@@ -439,6 +446,53 @@ def _cmd_eval_forecast(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_qa(label: str, report: QaReport) -> None:
+    print(
+        f"{label} n={report.n} accuracy={report.accuracy:.3f} "
+        f"citation_precision={report.citation_precision:.3f} "
+        f"citation_recall={report.citation_recall:.3f} "
+        f"refused={report.refused}"
+    )
+
+
+def _print_misses(label: str, report: QaReport) -> None:
+    for outcome in report.outcomes:
+        if not outcome.correct or outcome.citation_precision < 1:
+            print(
+                f"  {label} miss {outcome.question_id} "
+                f"correct={outcome.correct} "
+                f"precision={outcome.citation_precision:.2f} "
+                f"recall={outcome.citation_recall:.2f} "
+                f"refused={outcome.refused}"
+            )
+
+
+def _cmd_eval_qa(args: argparse.Namespace) -> int:
+    questions = list(load_questions(args.questions))
+    if args.limit:
+        questions = questions[: args.limit]
+    conn = connect(args.db)
+    init_db(conn)
+    as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(UTC)
+    try:
+        model = build_chat_model("verifier")
+    except MissingAPIKeyError as exc:
+        print(exc)
+        return 2
+    pipeline = RetrievalQa(conn, model, args.symbol, as_of)
+    report = evaluate_qa(questions, [pipeline.answer(question) for question in questions])
+    _print_qa("qa", report)
+    if args.verbose:
+        _print_misses("qa", report)
+    if not args.no_baseline:
+        baseline = BaselineQa(conn, model, args.symbol, as_of)
+        base_report = evaluate_qa(questions, [baseline.answer(question) for question in questions])
+        _print_qa("baseline", base_report)
+        if args.verbose:
+            _print_misses("baseline", base_report)
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -560,6 +614,16 @@ def build_parser() -> argparse.ArgumentParser:
     forecast_eval = eval_sub.add_parser("forecast", help="Score forecast calibration")
     forecast_eval.add_argument("--records", required=True)
     forecast_eval.set_defaults(func=_cmd_eval_forecast)
+
+    qa = eval_sub.add_parser("qa", help="Score filing QA accuracy and citations")
+    qa.add_argument("--questions", required=True)
+    qa.add_argument("--db", default=DEFAULT_DB)
+    qa.add_argument("--symbol", default="DEMO.NS")
+    qa.add_argument("--as-of", default=None)
+    qa.add_argument("--limit", type=int, default=0)
+    qa.add_argument("--no-baseline", action="store_true")
+    qa.add_argument("--verbose", action="store_true")
+    qa.set_defaults(func=_cmd_eval_qa)
 
     scan_parser = sub.add_parser("scan", help="Scan text for injection patterns")
     scan_parser.add_argument("--text", required=True)
