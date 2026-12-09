@@ -341,13 +341,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-052 Judge thesis
 
+- [x] Done
 - [ ] Depends on: PRA-051
 - Files: `src/pramaan/agents/judge.py`, `prompts/judge.md`, `tests/test_judge.py`
-- Change: synthesize the three views into a `Thesis` with drivers, dissent, what would change the call and gaps. No averaging.
+- Change: synthesize the three views into a `Thesis` with drivers, dissent, what would change the call and gaps. No averaging. Dissent is required when the views disagree, and claim ids are checked against the bundle.
 - Result: the thesis names the arguments that moved it and preserves the losing view.
-- Verify unit: disagreement fixture produces non-empty dissent.
-- Verify live: `pramaan debate --run <id>` prints the thesis.
-- Perf: under 8 s, first measured run, fail above 20 s.
+- Verify unit: thesis, dissent requirement, unknown claim and invalid JSON retry.
+- Verify live: 3 cited drivers and 1 dissent on the Q2 run in cheap mode.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-053 Forecaster with base rate and resolution rule

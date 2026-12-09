@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling and the analyst panel are in place. The graph still runs on stub nodes. The judge, forecaster, risk, guardrails, web surfaces and remaining evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel and the judge are in place. The graph still runs on stub nodes. The forecaster, risk, guardrails, web surfaces and remaining evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -591,7 +591,8 @@ Out of scope, deliberately:
 │   ├── cli.py               run, providers, ingest, retrieve, extract, verify, evidence
 │   ├── agents/
 │   │   ├── analysts.py      bull, bear and risk panel
-│   │   └── bundle.py        evidence selection and caps
+│   │   ├── bundle.py        evidence selection and caps
+│   │   └── judge.py         thesis with drivers and dissent
 │   ├── data/
 │   │   ├── ingest.py        provider composition and persistence
 │   │   └── providers/
@@ -665,12 +666,13 @@ Out of scope, deliberately:
 │   ├── test_firewall_eval.py
 │   ├── test_bundle.py
 │   ├── test_analysts.py
+│   ├── test_judge.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling and the analyst panel are built. The judge, forecaster, risk, guardrails, web surfaces and remaining evaluation suites are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite, evidence bundling, the analyst panel and the judge are built. The forecaster, risk, guardrails, web surfaces and remaining evaluation suites are next.
 
 ## 22. Build plan
 

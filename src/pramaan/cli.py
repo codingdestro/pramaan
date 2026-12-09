@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from pramaan.agents.analysts import AnalystError, build_analyst_panel
 from pramaan.agents.bundle import build_bundle
+from pramaan.agents.judge import JudgeError, build_judge
 from pramaan.data.ingest import IngestService
 from pramaan.data.providers.base import Provider
 from pramaan.data.providers.filings import FilingSnapshotProvider
@@ -258,10 +259,11 @@ def _cmd_debate(args: argparse.Namespace) -> int:
     bundle = build_bundle(claims, conflicts, symbol=claims[0].subject, as_of=datetime.now(UTC))
     try:
         views = build_analyst_panel().run(bundle)
+        thesis = build_judge().run(bundle, views)
     except MissingAPIKeyError as exc:
         print(exc)
         return 2
-    except AnalystError as exc:
+    except (AnalystError, JudgeError) as exc:
         print(exc)
         return 1
     for view in views:
@@ -271,6 +273,10 @@ def _cmd_debate(args: argparse.Namespace) -> int:
         )
         for argument in view.arguments:
             print(f"  {argument.text} [{','.join(argument.claim_ids)}]")
+    print(f"thesis {thesis.statement}")
+    for driver in thesis.drivers:
+        print(f"  driver {driver.text} [{','.join(driver.claim_ids)}]")
+    print(f"dissent {len(thesis.dissent)} gaps {len(thesis.evidence_gaps)}")
     return 0
 
 
