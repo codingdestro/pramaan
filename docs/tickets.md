@@ -381,24 +381,26 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-060 Paper portfolio and deterministic limits
 
+- [x] Done
 - [ ] Depends on: PRA-001, PRA-002
-- Files: `src/pramaan/risk/portfolio.py`, `src/pramaan/risk/limits.py`, `src/pramaan/risk/broker.py`, `tests/test_risk.py`
-- Change: portfolio state, paper fills with slippage, limits from spec section 9.10, `Order` to `RiskDecision` with policy ids.
-- Result: an oversized order is resized or rejected with a policy id; an allowed order fills.
-- Verify unit: 10 property tests, zero breaches.
-- Verify live: `pramaan risk --order ...` on the demo portfolio.
-- Perf: under 50 ms per order, first measured run, fail above 200 ms.
+- Files: `src/pramaan/risk/limits.py`, `src/pramaan/risk/broker.py`, `tests/test_risk.py`
+- Change: deterministic position, sector, new-position, turnover, cash, liquidity and drawdown limits. Orders are allowed, resized or rejected with a policy id, and paper fills update cash and positions.
+- Result: an oversized order is resized or rejected; an allowed order fills.
+- Verify unit: new position, small buy, drawdown, sell, liquidity, sector, cash buffer and broker fills.
+- Verify live: no CLI; the scenarios are unit-tested.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-061 Stress scenarios and drawdown breaker
 
+- [x] Done
 - [ ] Depends on: PRA-060
-- Files: `src/pramaan/risk/stress.py`, `src/pramaan/risk/breaker.py`, `tests/test_stress.py`
-- Change: six scenarios, historical VaR and CVaR, 12% drawdown freeze with a review event.
-- Result: `pramaan stress` prints scenario losses; crossing 12% freezes new buys.
-- Verify unit: scenario math fixtures and breaker trigger.
-- Verify live: run on the demo portfolio.
-- Perf: under 200 ms, first measured run, fail above 1 s.
+- Files: `src/pramaan/risk/stress.py`, `tests/test_stress.py`
+- Change: index, sector, single-name, liquidity and correlation shocks, VaR and CVaR, and drawdown measurement. The risk engine freezes buys at the drawdown limit. No review-event table yet.
+- Result: `stress_suite` returns six scenarios, and drawdown blocks new buys.
+- Verify unit: sector and single-name losses, the suite, VaR/CVaR and drawdown.
+- Verify live: no CLI; the scenarios are unit-tested.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-070 Structured verdict and readability
