@@ -47,6 +47,16 @@ def test_responses_endpoint_builds():
     assert model.use_responses_api is True
 
 
+def test_cheap_mode_forces_the_cheap_model():
+    model = build_chat_model(
+        "forecaster",
+        settings(api_key=SecretStr("dummy"), cheap_mode=True),
+    )
+
+    assert isinstance(model, ChatOpenAI)
+    assert model.model_name == "deepseek/deepseek-v4-flash"
+
+
 def test_cmd_api_key_env_alias(monkeypatch):
     monkeypatch.setenv("CMD_API_KEY", "from-env")
     resolved = Settings(_env_file=None)

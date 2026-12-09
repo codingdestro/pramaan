@@ -497,6 +497,7 @@ These are starting picks, not measured winners. The list was verified against th
 
 Cost controls:
 
+- Development runs use `PRAMAAN_CHEAP_MODE=1`, which forces every role through `deepseek/deepseek-v4-flash`.
 - Hard token budget per run, shown on screen.
 - Bounded evidence per agent. Top passages after dedupe, not the whole corpus.
 - Content-hash cache for retrieval and extraction.

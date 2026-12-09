@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     gateway_root: str = "https://api.commandcode.ai/provider"
     timeout_s: float = Field(default=60.0, gt=0)
     max_output_tokens: int = Field(default=2048, gt=0)
+    cheap_mode: bool = False
+    cheap_model: str = "deepseek/deepseek-v4-flash"
 
     @property
     def openai_base_url(self) -> str:

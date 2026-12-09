@@ -23,9 +23,14 @@ def build_model(spec: ModelSpec, settings: Settings | None = None) -> BaseChatMo
         raise MissingAPIKeyError("CMD_API_KEY is empty.")
 
     key = SecretStr(secret)
-    if spec.endpoint == "messages":
+    model_name = spec.model
+    endpoint = spec.endpoint
+    if resolved.cheap_mode:
+        model_name = resolved.cheap_model
+        endpoint = "chat/completions"
+    if endpoint == "messages":
         return ChatAnthropic(
-            model_name=spec.model,
+            model_name=model_name,
             api_key=key,
             base_url=resolved.anthropic_base_url,
             timeout=resolved.timeout_s,
@@ -33,13 +38,13 @@ def build_model(spec: ModelSpec, settings: Settings | None = None) -> BaseChatMo
             stop=None,
         )
     return ChatOpenAI(
-        model=spec.model,
+        model=model_name,
         api_key=key,
         base_url=resolved.openai_base_url,
         timeout=resolved.timeout_s,
         max_completion_tokens=resolved.max_output_tokens,
         temperature=0,
-        use_responses_api=spec.endpoint == "responses",
+        use_responses_api=endpoint == "responses",
     )
 
 
