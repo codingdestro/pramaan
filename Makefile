@@ -1,0 +1,23 @@
+.PHONY: install test lint format run models smoke
+
+install:
+	uv sync --python 3.12
+
+test:
+	uv run pytest
+
+lint:
+	uv run ruff check .
+	uv run mypy
+
+format:
+	uv run ruff format .
+
+run:
+	uv run pramaan run --symbol RELIANCE.NS
+
+models:
+	uv run pramaan models
+
+smoke:
+	uv run pramaan llm-smoke --role judge

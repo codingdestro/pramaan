@@ -1,0 +1,102 @@
+"""Command line entry points."""
+
+import argparse
+import json
+from datetime import UTC, datetime
+from typing import Any, cast, get_args
+
+from pydantic import BaseModel
+
+from pramaan.domain.models import RawItem, TrustTier
+from pramaan.graph.build import run_research
+from pramaan.llm.client import MissingAPIKeyError, build_chat_model
+from pramaan.llm.registry import MODELS, Role
+
+
+def _jsonable(state: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in state.items():
+        if isinstance(value, BaseModel):
+            out[key] = value.model_dump(mode="json")
+        elif isinstance(value, tuple):
+            out[key] = [
+                item.model_dump(mode="json") if isinstance(item, BaseModel) else item
+                for item in value
+            ]
+        elif isinstance(value, datetime):
+            out[key] = value.isoformat()
+        else:
+            out[key] = value
+    return out
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    as_of = datetime.fromisoformat(args.as_of) if args.as_of else datetime.now(UTC)
+    items: list[RawItem] = []
+    if args.item:
+        items.append(
+            RawItem.from_text(
+                item_id="item-1",
+                tier=cast(TrustTier, args.tier),
+                source=args.source,
+                text=args.item,
+                fetched_at=as_of,
+            )
+        )
+    state = run_research(symbol=args.symbol, as_of=as_of, items=items)
+    payload = _jsonable(dict(state))
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print(payload["verdict"])
+    return 0
+
+
+def _cmd_models(_: argparse.Namespace) -> int:
+    for role, spec in MODELS.items():
+        print(f"{role:18} {spec.model:30} {spec.endpoint:18} ctx={spec.max_context}")
+    return 0
+
+
+def _cmd_smoke(args: argparse.Namespace) -> int:
+    try:
+        model = build_chat_model(cast(Role, args.role))
+    except MissingAPIKeyError as exc:
+        print(exc)
+        return 2
+    response = model.invoke(args.prompt)
+    print(response.content)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pramaan")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="Run the research graph")
+    run.add_argument("--symbol", required=True)
+    run.add_argument("--as-of", default=None)
+    run.add_argument("--item", default=None)
+    run.add_argument("--tier", default="user_supplied", choices=get_args(TrustTier))
+    run.add_argument("--source", default="cli")
+    run.add_argument("--json", action="store_true")
+    run.set_defaults(func=_cmd_run)
+
+    models = sub.add_parser("models", help="List the role to model mapping")
+    models.set_defaults(func=_cmd_models)
+
+    smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
+    smoke.add_argument("--role", default="judge", choices=get_args(Role))
+    smoke.add_argument("--prompt", default="Reply with the single word OK.")
+    smoke.set_defaults(func=_cmd_smoke)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
