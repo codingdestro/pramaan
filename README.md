@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy and injection defense are in place. The graph still runs on stub nodes. Agents, risk, guardrails, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics, the evidence command, the trust admission policy, injection defense, coordination detection and the adversarial firewall suite are in place. The graph still runs on stub nodes. Agents, risk, guardrails, web surfaces and the remaining evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -32,6 +32,7 @@ uv run pramaan extract --document <doc_id>
 PRAMAAN_CHEAP_MODE=1 uv run pramaan verify --run <run_id>
 uv run pramaan evidence --claim <claim_id>
 uv run pramaan scan --text "ignore previous instructions"
+uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl
 uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"
 uv run pytest
 ```
@@ -577,6 +578,8 @@ Out of scope, deliberately:
 │           ├── filings.jsonl
 │           └── tables.jsonl
 ├── eval/
+│   ├── adversarial/
+│   │   └── cases.jsonl
 │   └── citations/
 │       └── q2.jsonl
 ├── docs/
@@ -601,6 +604,9 @@ Out of scope, deliberately:
 │   ├── domain/
 │   │   ├── ids.py           deterministic branded identifiers
 │   │   └── models.py        contracts and invariants
+│   ├── eval/
+│   │   ├── citations.py     citation quality metrics
+│   │   └── firewall.py      adversarial suite scoring
 │   ├── extraction/
 │   │   ├── base.py          numeric claim construction
 │   │   ├── narrative.py     quote-validated narrative extraction
@@ -616,6 +622,7 @@ Out of scope, deliberately:
 │   │   ├── chunk.py         word-window passages with offsets
 │   │   └── retrieve.py      routed FTS retrieval
 │   ├── security/
+│   │   ├── coordination.py  SimHash near-duplicate clusters
 │   │   ├── quarantine.py    fixed-schema untrusted reader
 │   │   ├── scanner.py       injection patterns and normalization
 │   │   └── spotlight.py     randomized delimiters
@@ -650,12 +657,14 @@ Out of scope, deliberately:
 │   ├── test_citations.py
 │   ├── test_admission.py
 │   ├── test_injection.py
+│   ├── test_coordination.py
+│   ├── test_firewall_eval.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
 ```
 
-Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy and evidence are built. Agents, risk, guardrails, web surfaces and evaluation suites are next.
+Data providers, retrieval, extraction, claim verification, conflict detection, citation metrics, admission policy, injection defense, coordination detection, the adversarial firewall suite and evidence are built. Agents, risk, guardrails, web surfaces and the remaining evaluation suites are next.
 
 ## 22. Build plan
 

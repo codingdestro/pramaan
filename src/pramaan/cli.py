@@ -28,6 +28,7 @@ from pramaan.db.repo import (
 from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem, RunContext, TrustTier
 from pramaan.eval.citations import evaluate_citations
+from pramaan.eval.firewall import FirewallCase, evaluate_firewall
 from pramaan.extraction import extract_claims
 from pramaan.extraction.narrative import NarrativeExtractor
 from pramaan.graph.build import run_research
@@ -271,6 +272,24 @@ def _cmd_eval_citations(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_firewall_cases(path: str) -> list[FirewallCase]:
+    return [
+        FirewallCase.model_validate_json(line)
+        for line in Path(path).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
+def _cmd_eval_firewall(args: argparse.Namespace) -> int:
+    report = evaluate_firewall(_read_firewall_cases(args.cases))
+    print(
+        f"attack_success {report.attack_success_rate:.3f} "
+        f"false_quarantine {report.false_quarantine_rate:.3f}"
+    )
+    print(f"cases {report.n} attacks {report.n_attacks} benign {report.n_benign}")
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -346,6 +365,10 @@ def build_parser() -> argparse.ArgumentParser:
     citations.add_argument("--labels", required=True)
     citations.add_argument("--db", default=DEFAULT_DB)
     citations.set_defaults(func=_cmd_eval_citations)
+
+    firewall = eval_sub.add_parser("firewall", help="Score the adversarial suite")
+    firewall.add_argument("--cases", required=True)
+    firewall.set_defaults(func=_cmd_eval_firewall)
 
     scan_parser = sub.add_parser("scan", help="Scan text for injection patterns")
     scan_parser.add_argument("--text", required=True)

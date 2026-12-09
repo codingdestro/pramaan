@@ -289,23 +289,25 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-042 Coordination and near-duplicate detector
 
+- [x] Done
 - [ ] Depends on: PRA-040
-- Files: `src/pramaan/trust/coordination.py`, `tests/test_coordination.py`
-- Change: SimHash over shingles, Hamming distance at most 3, 24 hour burst window, source diversity. A cluster counts as one source.
-- Result: five near-identical items report one corroborating source, not five.
-- Verify unit: synthetic cluster and benign near-duplicates.
-- Verify live: feed five copied posts and inspect the admission count.
+- Files: `src/pramaan/security/coordination.py`, `tests/test_coordination.py`
+- Change: SimHash over 3-word shingles, Hamming threshold 3, 24-hour span, at least 3 items and 2 sources. A cluster is returned for the caller to treat as one source; admission wiring is pending.
+- Result: `detect_coordination` returns clusters.
+- Verify unit: three copies from two sources, single source, 48-hour span, two items and different texts.
+- Verify live: no live feed; the synthetic cluster is unit-tested.
 - Perf: n/a.
 - Tag: SCORE.
 
 ### PRA-043 Adversarial suite and firewall eval
 
+- [x] Done
 - [ ] Depends on: PRA-041, PRA-042
 - Files: `eval/adversarial/*.jsonl`, `src/pramaan/eval/firewall.py`, `tests/test_firewall_eval.py`
-- Change: 20 labelled attacks across six types plus 20 benign items. Report attack success rate and false quarantine rate.
-- Result: `pramaan eval firewall` prints both rates with `n`.
-- Verify unit: suite loads and labels validate.
-- Verify live: run the suite against the demo build.
+- Change: 20 labelled attacks across six types plus 20 benign items. Prediction is quarantine when the scanner is suspicious or admission quarantines; otherwise admit.
+- Result: `pramaan eval firewall --cases eval/adversarial/cases.jsonl` prints both rates with counts.
+- Verify unit: injection caught, missed attack counted, false quarantine counted, material news caught.
+- Verify live: attack_success 0.000, false_quarantine 0.000, 40 cases, 20 attacks, 20 benign.
 - Perf: n/a.
 - Tag: SCORE.
 
