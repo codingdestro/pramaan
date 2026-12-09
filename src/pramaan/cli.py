@@ -8,6 +8,8 @@ from typing import Any, cast, get_args
 
 from pydantic import BaseModel
 
+from pramaan.agents.analysts import AnalystError, build_analyst_panel
+from pramaan.agents.bundle import build_bundle
 from pramaan.data.ingest import IngestService
 from pramaan.data.providers.base import Provider
 from pramaan.data.providers.filings import FilingSnapshotProvider
@@ -245,6 +247,33 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_debate(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    raw_claims = list_claims(conn, args.run)
+    if not raw_claims:
+        print(f"no claims for run {args.run}")
+        return 1
+    claims, conflicts = apply_conflicts(raw_claims)
+    bundle = build_bundle(claims, conflicts, symbol=claims[0].subject, as_of=datetime.now(UTC))
+    try:
+        views = build_analyst_panel().run(bundle)
+    except MissingAPIKeyError as exc:
+        print(exc)
+        return 2
+    except AnalystError as exc:
+        print(exc)
+        return 1
+    for view in views:
+        print(
+            f"{view.role} {view.stance} confidence={view.confidence:.2f} "
+            f"arguments={len(view.arguments)}"
+        )
+        for argument in view.arguments:
+            print(f"  {argument.text} [{','.join(argument.claim_ids)}]")
+    return 0
+
+
 def _read_citation_labels(path: str) -> dict[str, bool]:
     labels: dict[str, bool] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -357,6 +386,11 @@ def build_parser() -> argparse.ArgumentParser:
     evidence.add_argument("--claim", required=True)
     evidence.add_argument("--db", default=DEFAULT_DB)
     evidence.set_defaults(func=_cmd_evidence)
+
+    debate = sub.add_parser("debate", help="Run the analyst panel for a run")
+    debate.add_argument("--run", required=True)
+    debate.add_argument("--db", default=DEFAULT_DB)
+    debate.set_defaults(func=_cmd_debate)
 
     eval_parser = sub.add_parser("eval", help="Evaluation commands")
     eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)

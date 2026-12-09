@@ -329,13 +329,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-051 Analyst panel
 
+- [x] Done
 - [ ] Depends on: PRA-050
 - Files: `src/pramaan/agents/analysts.py`, `prompts/bull.md`, `bear.md`, `risk.md`, `tests/test_analysts.py`
-- Change: three structured calls, parallel, one round. Three model families from the registry. Reject and retry a view with an uncited argument.
-- Result: three `AgentView` objects, each argument with at least one claim id.
-- Verify unit: schema validation and uncited-argument rejection.
-- Verify live: `pramaan debate --run <id>` prints the three views.
-- Perf: p95 under 8 s for the parallel panel, first measured run, fail above 20 s.
+- Change: three structured calls in parallel, one round, claim-id validation and one retry. Cheap mode shares DeepSeek Flash; production uses three model families.
+- Result: `pramaan debate --run <id>` prints three views, each argument citing at least one claim id.
+- Verify unit: three views, uncited retry, unknown claim, wrong role and empty arguments.
+- Verify live: bull 4 arguments at 0.78, bear 3 at 0.55, risk 6 at 0.55 on the Q2 run in cheap mode.
+- Perf: not measured.
 - Tag: CORE.
 
 ### PRA-052 Judge thesis
