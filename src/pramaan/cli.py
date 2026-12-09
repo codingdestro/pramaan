@@ -13,6 +13,7 @@ from pramaan.data.providers.filings import FilingSnapshotProvider
 from pramaan.data.providers.news import NewsRssProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
 from pramaan.data.providers.registry import ProviderRegistry
+from pramaan.data.providers.yfinance import YFinanceProvider
 from pramaan.db.repo import connect, create_run, get_document, init_db, upsert_claim
 from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem, RunContext, TrustTier
@@ -81,6 +82,7 @@ def _cmd_providers(_: argparse.Namespace) -> int:
     registry = ProviderRegistry()
     registry.register(NseMcpProvider())
     registry.register(FilingSnapshotProvider(DEFAULT_SNAPSHOT))
+    registry.register(YFinanceProvider())
     for health in registry.health():
         state = "ok" if health.ok else "fail"
         detail = f" {health.detail}" if health.detail else ""
@@ -89,9 +91,15 @@ def _cmd_providers(_: argparse.Namespace) -> int:
 
 
 def _cmd_quote(args: argparse.Namespace) -> int:
-    result = NseMcpProvider().fetch(args.symbol, datetime.now(UTC))
+    if args.provider == "yfinance":
+        result = YFinanceProvider().fetch(args.symbol, datetime.now(UTC))
+    else:
+        result = NseMcpProvider().fetch(args.symbol, datetime.now(UTC))
     if result.error is not None:
         print(result.error)
+        return 1
+    if not result.quotes:
+        print("no quote available")
         return 1
     for quote in result.quotes:
         change = "" if quote.change_pct is None else f" {quote.change_pct:+.2f}%"
@@ -206,8 +214,9 @@ def build_parser() -> argparse.ArgumentParser:
     providers = sub.add_parser("providers", help="Check data provider health")
     providers.set_defaults(func=_cmd_providers)
 
-    quote = sub.add_parser("quote", help="Fetch one NSE quote")
+    quote = sub.add_parser("quote", help="Fetch one market quote")
     quote.add_argument("--symbol", required=True)
+    quote.add_argument("--provider", choices=["nse", "yfinance"], default="nse")
     quote.set_defaults(func=_cmd_quote)
 
     ingest = sub.add_parser("ingest", help="Fetch and store documents and quotes")

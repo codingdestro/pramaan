@@ -5,7 +5,7 @@ from typing import Protocol
 
 from pydantic import Field
 
-from pramaan.domain.models import Contract, Document, Quote, Symbol
+from pramaan.domain.models import Bar, Contract, Document, Quote, Symbol
 
 
 class ProviderHealth(Contract):
@@ -19,6 +19,7 @@ class ProviderHealth(Contract):
 class ProviderResult(Contract):
     documents: tuple[Document, ...] = ()
     quotes: tuple[Quote, ...] = ()
+    bars: tuple[Bar, ...] = ()
     stale: bool = False
     error: str | None = None
 

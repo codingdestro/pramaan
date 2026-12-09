@@ -6,6 +6,7 @@ from .news import NewsRssProvider
 from .nse_mcp import NseError, NseMcpProvider
 from .registry import ProviderRegistry
 from .snapshot import Snapshot, SnapshotCache
+from .yfinance import YFinanceProvider
 
 __all__ = [
     "FilingSnapshotProvider",
@@ -18,4 +19,5 @@ __all__ = [
     "ProviderResult",
     "Snapshot",
     "SnapshotCache",
+    "YFinanceProvider",
 ]

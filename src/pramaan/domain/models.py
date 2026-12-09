@@ -87,6 +87,17 @@ class Quote(Contract):
     source: str = Field(min_length=1)
 
 
+class Bar(Contract):
+    symbol: Symbol
+    date: date
+    open: Decimal = Field(ge=0)
+    high: Decimal = Field(ge=0)
+    low: Decimal = Field(ge=0)
+    close: Decimal = Field(gt=0)
+    volume: int = Field(ge=0)
+    source: str = Field(min_length=1)
+
+
 class RawItem(Contract):
     id: str = Field(min_length=1)
     tier: TrustTier
@@ -303,6 +314,7 @@ __all__ = [
     "AdmissionDecision",
     "AgentView",
     "Argument",
+    "Bar",
     "Claim",
     "ClaimId",
     "ClaimStatus",

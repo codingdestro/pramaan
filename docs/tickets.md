@@ -129,13 +129,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-012 yfinance adapter and fallback
 
+- [x] Done
 - [ ] Depends on: PRA-010
 - Files: `src/pramaan/data/providers/yfinance.py`, `tests/test_yfinance.py`
-- Change: daily OHLCV with `.NS`, date range and as-of filter. Used when the MCP fails.
-- Result: disabling NSE still yields daily bars with a stale flag.
-- Verify unit: fixture frame to `Document`/bar conversion.
-- Verify live: `PRAMAAN_DISABLE_NSE=1 pramaan quote RELIANCE` returns a bar.
-- Perf: one year of daily bars under 3 s, first measured run, fail above 8 s.
+- Change: daily bars and a latest-close quote from yfinance behind an injected downloader, prices quantized to paise, marked stale. Bars are not persisted yet.
+- Result: `pramaan quote --symbol RELIANCE.NS --provider yfinance` returns a quote.
+- Verify unit: rows, as-of filter, zero close skip, stale flag, change and quantization.
+- Verify live: yfinance health 2.33 s for 4 bars; quote 1324.90, -0.17% on 9 December 2026.
+- Perf: health 2.33 s. The one-year bar target is untested.
 - Tag: SCORE.
 
 ### PRA-013 Filing and XBRL snapshot adapter

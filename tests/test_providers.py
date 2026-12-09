@@ -31,6 +31,7 @@ def test_provider_result_defaults_to_empty():
     result = ProviderResult()
     assert result.documents == ()
     assert result.quotes == ()
+    assert result.bars == ()
     assert result.stale is False
     assert result.error is None
 
