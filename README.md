@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Scaffold stage. The package installs, the graph runs end to end on stub nodes, and the test suite covers the contracts and the graph. Research agents, data providers and evaluation suites are not built yet. This README remains the contract for what we build, how it is judged, and what we will not build.
+Foundation stage. Contracts, the SQLite store, and trace and cost are in place. The graph still runs on stub nodes. Data providers, research agents and evaluation suites are not built yet. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -560,20 +560,36 @@ Out of scope, deliberately:
 ├── Makefile
 ├── .python-version
 ├── .env.example
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── docs/
+│   ├── spec.md              target architecture and traceability
+│   └── tickets.md           PR-sized execution plan
 ├── src/pramaan/
 │   ├── config.py            gateway settings and CMD_API_KEY
 │   ├── cli.py               run, models, llm-smoke
+│   ├── db/
+│   │   ├── schema.sql       documents, passages, claims, runs, events
+│   │   └── repo.py          repositories and FTS search
 │   ├── domain/
-│   │   └── models.py        Passage, RawItem, Claim, Admission, Forecast, Order
+│   │   ├── ids.py           deterministic branded identifiers
+│   │   └── models.py        contracts and invariants
 │   ├── llm/
 │   │   ├── registry.py      role to model, endpoint, context
 │   │   └── client.py        LangChain adapters for the gateway
+│   ├── observability/
+│   │   ├── trace.py         append-only run events and timing
+│   │   └── cost.py          token pricing and budget guard
 │   └── graph/
 │       ├── state.py         ResearchState
 │       ├── nodes.py         intake, admission, research, forecast, explain
 │       └── build.py         LangGraph wiring
 ├── tests/
+│   ├── test_contracts.py
 │   ├── test_models.py
+│   ├── test_repo.py
+│   ├── test_trace.py
 │   ├── test_registry.py
 │   ├── test_client.py
 │   └── test_graph.py
