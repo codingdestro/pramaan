@@ -7,6 +7,8 @@ from typing import Any, cast, get_args
 
 from pydantic import BaseModel
 
+from pramaan.data.providers.nse_mcp import NseMcpProvider
+from pramaan.data.providers.registry import ProviderRegistry
 from pramaan.domain.models import RawItem, TrustTier
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
@@ -58,6 +60,27 @@ def _cmd_models(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_providers(_: argparse.Namespace) -> int:
+    registry = ProviderRegistry()
+    registry.register(NseMcpProvider())
+    for health in registry.health():
+        state = "ok" if health.ok else "fail"
+        detail = f" {health.detail}" if health.detail else ""
+        print(f"{health.name:10} {state:4} {health.latency_ms:5}ms{detail}")
+    return 0
+
+
+def _cmd_quote(args: argparse.Namespace) -> int:
+    result = NseMcpProvider().fetch(args.symbol, datetime.now(UTC))
+    if result.error is not None:
+        print(result.error)
+        return 1
+    for quote in result.quotes:
+        change = "" if quote.change_pct is None else f" {quote.change_pct:+.2f}%"
+        print(f"{quote.symbol} {quote.price}{change} {quote.as_of.isoformat()} {quote.source}")
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -84,6 +107,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     models = sub.add_parser("models", help="List the role to model mapping")
     models.set_defaults(func=_cmd_models)
+
+    providers = sub.add_parser("providers", help="Check data provider health")
+    providers.set_defaults(func=_cmd_providers)
+
+    quote = sub.add_parser("quote", help="Fetch one NSE quote")
+    quote.add_argument("--symbol", required=True)
+    quote.set_defaults(func=_cmd_quote)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

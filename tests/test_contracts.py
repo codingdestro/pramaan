@@ -14,6 +14,7 @@ from pramaan.domain.models import (
     Order,
     Passage,
     PolicyVerdict,
+    Quote,
     Refusal,
     RiskDecision,
     RunContext,
@@ -201,3 +202,8 @@ def test_policy_verdict_must_state_a_violation():
 def test_run_context_rejects_an_unknown_mode():
     with pytest.raises(ValidationError):
         RunContext(id=RUN, symbol="RELIANCE.NS", as_of=NOW, mode="paper")
+
+
+def test_quote_rejects_a_non_positive_price():
+    with pytest.raises(ValidationError):
+        Quote(symbol="RELIANCE.NS", price=Decimal("0"), as_of=NOW, source="nse")

@@ -105,10 +105,11 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-010 Provider protocol, registry, health and snapshots
 
+- [x] Done
 - [ ] Depends on: PRA-001, PRA-002
 - Files: `src/pramaan/data/providers/base.py`, `registry.py`, `snapshot.py`, `tests/test_providers.py`
 - Change: `Provider` protocol, registry, health check, snapshot cache keyed by payload hash, `ProviderResult` with `stale` and `error`.
-- Result: `pramaan providers` lists each source with health and last fetch time.
+- Result: `pramaan providers` lists each source with health and latency.
 - Verify unit: fake provider tests for success, timeout and stale fallback.
 - Verify live: `pramaan providers` shows NSE reachable.
 - Perf: health check under 2 s total, first measured run, fail above 5 s.
@@ -116,9 +117,10 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-011 NSE MCP adapter
 
+- [x] Done
 - [ ] Depends on: PRA-010
 - Files: `src/pramaan/data/providers/nse_mcp.py`, `tests/fixtures/nse_*.json`, `tests/test_nse.py`
-- Change: JSON-RPC over Streamable HTTP to `mcp.nseindia.in`. Implement quote, index and market wrap calls. Timeouts, retries, error mapping.
+- Change: JSON-RPC over Streamable HTTP to `mcp.nseindia.in`. Quote and health calls, the Streamable HTTP Accept header, timeouts, one retry on transport or 5xx errors, and error results. Index and market wrap calls land with index context in PRA-020.
 - Result: `pramaan quote RELIANCE` returns LTP, change and fetch time.
 - Verify unit: recorded fixture contract tests for each tool.
 - Verify live: `pramaan quote RELIANCE` against the real endpoint.

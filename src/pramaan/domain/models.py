@@ -73,6 +73,14 @@ class Verification(Contract):
     notes: tuple[str, ...] = ()
 
 
+class Quote(Contract):
+    symbol: Symbol
+    price: Decimal = Field(gt=0)
+    change_pct: float | None = None
+    as_of: datetime
+    source: str = Field(min_length=1)
+
+
 class RawItem(Contract):
     id: str = Field(min_length=1)
     tier: TrustTier
@@ -303,6 +311,7 @@ __all__ = [
     "PolicyVerdict",
     "Portfolio",
     "Position",
+    "Quote",
     "RawItem",
     "Refusal",
     "RiskDecision",
