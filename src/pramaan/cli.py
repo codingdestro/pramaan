@@ -40,6 +40,7 @@ from pramaan.forecast.forecast import build_forecaster
 from pramaan.graph.build import run_research
 from pramaan.llm.client import MissingAPIKeyError, build_chat_model
 from pramaan.llm.registry import MODELS, Role
+from pramaan.ops.health import check_all
 from pramaan.policy import check_verdict, enforce_verdict
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.retrieval.retrieve import Retriever
@@ -449,6 +450,21 @@ def _cmd_smoke(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_health(args: argparse.Namespace) -> int:
+    report = check_all(ping=not args.no_ping)
+    for provider in report.providers:
+        state = "ok" if provider.ok else "fail"
+        print(f"provider {provider.name:10} {state:4} {provider.latency_ms:5}ms {provider.detail}")
+    for model in report.models:
+        state = "ok" if model.ok else "fail"
+        roles = ",".join(model.roles)
+        print(
+            f"model {model.model:32} {state:4} {model.latency_ms:5}ms roles={roles} {model.detail}"
+        )
+    print(f"overall {'ok' if report.ok else 'fail'}")
+    return 0 if report.ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pramaan")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -467,6 +483,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     providers = sub.add_parser("providers", help="Check data provider health")
     providers.set_defaults(func=_cmd_providers)
+
+    health = sub.add_parser("health", help="Check providers and models before the demo")
+    health.add_argument("--no-ping", action="store_true")
+    health.set_defaults(func=_cmd_health)
 
     quote = sub.add_parser("quote", help="Fetch one market quote")
     quote.add_argument("--symbol", required=True)

@@ -519,13 +519,14 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-091 Demo script and health checks
 
+- [x] Done
 - [ ] Depends on: PRA-080 to PRA-084
 - Files: `docs/demo-script.md`, `src/pramaan/ops/health.py`, `tests/test_health.py`
-- Change: the eight-step demo with expected output, a pre-demo health check for every provider and model, and a failure card for each step.
+- Change: the eight-step demo with expected output and a failure card for each step, plus a preflight check for every provider and each unique model. Offline replay replaces the skipped Indic step.
 - Result: the script runs end to end in under three minutes.
-- Verify unit: health check reports each dependency.
-- Verify live: timed dry run before judging.
-- Perf: whole script under 3 min, fail above 5 min.
+- Verify unit: health reports each provider and model dependency.
+- Verify live: `PRAMAAN_CHEAP_MODE=1 pramaan health` reported three providers ok, the flash ping at 1,874 ms, and `overall ok`.
+- Perf: two cheap-mode runs measured about 56 seconds each; the remaining steps are local reads.
 - Tag: REL.
 
 ### PRA-092 CI

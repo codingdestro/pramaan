@@ -26,6 +26,7 @@ Phase 1 complete and verification started. Contracts, store, trace and cost, dat
 uv sync
 cp .env.example .env    # set CMD_API_KEY only for live model calls
 uv run pramaan providers
+PRAMAAN_CHEAP_MODE=1 uv run pramaan health
 uv run pramaan ingest --symbol DEMO.NS --source snapshot
 uv run pramaan retrieve --symbol DEMO.NS --query revenue
 uv run pramaan extract --document <doc_id>
@@ -598,6 +599,7 @@ Out of scope, deliberately:
 ├── scripts/
 │   └── fetch_model_prices.py  cache official token rates
 ├── docs/
+│   ├── demo-script.md       eight-step demo and failure cards
 │   ├── spec.md              target architecture and traceability
 │   └── tickets.md           PR-sized execution plan
 ├── src/pramaan/
@@ -658,6 +660,8 @@ Out of scope, deliberately:
 │   │   ├── cost.py          token pricing and budget guard
 │   │   ├── metered.py       records usage after each model call
 │   │   └── usage.py         thread-safe token and cost ledger
+│   ├── ops/
+│   │   └── health.py        provider and unique-model preflight
 │   ├── policy/
 │   │   ├── checker.py       phrase rules and safe enforcement
 │   │   └── rules.py         forbidden phrases and disclosures
@@ -711,6 +715,7 @@ Out of scope, deliberately:
 │   ├── test_bundle.py
 │   ├── test_analysts.py
 │   ├── test_api.py
+│   ├── test_health.py
 │   ├── test_console.py
 │   ├── test_judge.py
 │   ├── test_forecast.py
