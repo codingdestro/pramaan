@@ -1,0 +1,546 @@
+# Pramaan tickets
+
+**Companion to** `docs/spec.md`.
+**Rule** one ticket is one PR. Start only when its dependencies are checked. Each ticket ends with its own verification, not with "it compiles".
+
+## How to use
+
+1. Read `docs/spec.md` first. The ticket assumes the contracts and invariants there.
+2. Pick a ticket whose dependencies are checked. Branch from trunk.
+3. Keep the change to the listed files unless the ticket says otherwise. A ticket that introduces a `pramaan ...` command also edits `src/pramaan/cli.py`; the Files line lists the main files, not every wiring point.
+4. Run the unit and live checks. Record the result in the PR.
+5. Tick the dependency box here and merge.
+6. Do not batch unrelated tickets into one PR.
+
+Tags.
+
+| Tag | Meaning |
+|---|---|
+| CORE | Irreducible path for a demo that touches all eight requirements |
+| SCORE | Raises a scored criterion, ship if time allows |
+| REL | Protects the demo from failing live |
+| LATER | Post-hackathon or stretch |
+
+## Dependency graph
+
+```mermaid
+flowchart LR
+  F[Foundation 001-003] --> D[Data 010-015]
+  D --> R[Retrieval 020-022]
+  R --> T[Trust 030-043]
+  T --> A[Agents 050-054]
+  A --> X[Risk and explain 060-072]
+  X --> U[API and UI 080-084]
+  U --> S[Eval and shipping 090-093]
+  F --> U
+  D --> U
+```
+
+## Landing order
+
+| Batch | Tickets | Ends when |
+|---|---|---|
+| 1 Foundation | 001, 002, 003, 092 | Contracts, store and CI are green |
+| 2 Data | 010, 011, 013, 015 | One command ingests NSE quotes and three filings |
+| 3 Retrieval | 020, 021, 022 | A query returns cited passages and numeric claims |
+| 4 Trust | 030, 033, 040, 041 | A claim is verified, a rumour is quarantined, evidence opens |
+| 5 Agents | 050, 051, 052, 053 | Three views, a thesis and a probability |
+| 6 Risk and explain | 060, 061, 070, 071 | Limits reject an order, the verdict is sourced and compliant |
+| 7 Surfaces | 080, 081, 082, 084 | The judge console re-runs and diffs |
+| 8 Score | 012, 014, 031, 032, 042, 043, 054, 072, 083, 090, 091, 093 | Suites and deployment are proven |
+
+## CORE path
+
+`PRA-001 PRA-002 PRA-003 PRA-010 PRA-011 PRA-013 PRA-015 PRA-020 PRA-021 PRA-022 PRA-030 PRA-033 PRA-040 PRA-041 PRA-050 PRA-051 PRA-052 PRA-053 PRA-060 PRA-061 PRA-070 PRA-071 PRA-080 PRA-081 PRA-082 PRA-084`
+
+That is 26 PRs. It is the shortest path that exercises R1 to R8 end to end. If the clock compresses, cut in this order: 084, 061, 033, 021. Never cut 030, 040, 041 or 071. Those carry the trust score.
+
+## Proof path
+
+Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. The extra five produce the evidence the score needs, citation metrics, coordination detection, the adversarial suite, calibration and the filing QA suite. Without them the functionality exists but the claims are unproven.
+
+---
+
+## Phase 0, foundation
+
+### PRA-001 Domain contracts v2
+
+- [x] Done
+- [ ] Depends on: none
+- Files: `src/pramaan/domain/models.py`, `tests/test_models.py`
+- Change: add `Document`, `Verification`, `Conflict`, `EvidenceBundle`, `Argument`, `AgentView`, `Thesis`, `Portfolio`, `Position`, `RiskDecision`, `PolicyVerdict`, `SupportedSentence`, `VerdictSection`, `Verdict`, `Refusal`, `RunContext`, `TraceEvent`. Brand `DocId`, `ClaimId`, `RunId` and `Symbol` with patterns. Add `tier`, `symbols` and `verification` where the spec puts them.
+- Result: existing `pramaan run` still prints a verdict, and the new models validate.
+- Verify unit: `uv run pytest tests/test_models.py` and `uv run mypy`.
+- Verify live: `uv run pramaan run --symbol RELIANCE.NS --tier exchange_filing --item "Q2 revenue grew 12%"` prints a verdict.
+- Perf: n/a.
+- Tag: CORE.
+
+### PRA-002 SQLite schema, repositories and deterministic IDs
+
+- [x] Done
+- [ ] Depends on: PRA-001
+- Files: `src/pramaan/db/schema.sql`, `src/pramaan/db/repo.py`, `tests/test_repo.py`
+- Change: create the tables in spec section 7, FTS5 on passages, repositories for documents, passages, claims, runs and events. Hash-based IDs. Idempotent upsert by `content_hash`.
+- Result: ingesting the same document twice leaves one row; a claim round-trips with its passages.
+- Verify unit: `uv run pytest tests/test_repo.py`, including an idempotency test.
+- Verify live: after `uv run pytest tests/test_repo.py -k roundtrip`, `sqlite3 data/pramaan.db 'select count(*) from documents'` returns 1.
+- Perf: 1,000 passage inserts under 1 s, first measured run, fail above 3 s.
+- Tag: CORE.
+
+### PRA-003 Run trace, cost meter and budget guard
+
+- [x] Done
+- [ ] Depends on: PRA-001, PRA-002
+- Files: `src/pramaan/observability/trace.py`, `src/pramaan/observability/cost.py`, `tests/test_trace.py`
+- Change: append-only `run_events`, node timer, token and cost meter, hard budget with `BudgetExceeded`. Model calls carry their own timeout from `Settings`; a retry wrapper lands with the first model-calling ticket, PRA-050.
+- Result: `--json` carries `trace` and `cost_usd`; an over-budget run stops with a typed error.
+- Verify unit: budget test, event ordering test, timer test.
+- Verify live: run the demo symbol and confirm events are monotonic; cost is zero on the offline stub and non-zero once a model call is recorded.
+- Perf: overhead under 20 ms per node, first measured run, fail above 100 ms.
+- Tag: CORE.
+
+---
+
+## Phase 1, data and retrieval
+
+### PRA-010 Provider protocol, registry, health and snapshots
+
+- [ ] Depends on: PRA-001, PRA-002
+- Files: `src/pramaan/data/providers/base.py`, `registry.py`, `snapshot.py`, `tests/test_providers.py`
+- Change: `Provider` protocol, registry, health check, snapshot cache keyed by payload hash, `ProviderResult` with `stale` and `error`.
+- Result: `pramaan providers` lists each source with health and last fetch time.
+- Verify unit: fake provider tests for success, timeout and stale fallback.
+- Verify live: `pramaan providers` shows NSE reachable.
+- Perf: health check under 2 s total, first measured run, fail above 5 s.
+- Tag: CORE.
+
+### PRA-011 NSE MCP adapter
+
+- [ ] Depends on: PRA-010
+- Files: `src/pramaan/data/providers/nse_mcp.py`, `tests/fixtures/nse_*.json`, `tests/test_nse.py`
+- Change: JSON-RPC over Streamable HTTP to `mcp.nseindia.in`. Implement quote, index and market wrap calls. Timeouts, retries, error mapping.
+- Result: `pramaan quote RELIANCE` returns LTP, change and fetch time.
+- Verify unit: recorded fixture contract tests for each tool.
+- Verify live: `pramaan quote RELIANCE` against the real endpoint.
+- Perf: p95 under 1.5 s, first measured run, fail above 4 s.
+- Tag: CORE.
+
+### PRA-012 yfinance adapter and fallback
+
+- [ ] Depends on: PRA-010
+- Files: `src/pramaan/data/providers/yfinance.py`, `tests/test_yfinance.py`
+- Change: daily OHLCV with `.NS`, date range and as-of filter. Used when the MCP fails.
+- Result: disabling NSE still yields daily bars with a stale flag.
+- Verify unit: fixture frame to `Document`/bar conversion.
+- Verify live: `PRAMAAN_DISABLE_NSE=1 pramaan quote RELIANCE` returns a bar.
+- Perf: one year of daily bars under 3 s, first measured run, fail above 8 s.
+- Tag: SCORE.
+
+### PRA-013 Filing and XBRL snapshot adapter
+
+- [ ] Depends on: PRA-010, PRA-001
+- Files: `src/pramaan/data/providers/filings.py`, `data/snapshots/demo/*.jsonl`, `tests/test_filings.py`
+- Change: curated snapshot for three companies with filings and XBRL results. Parse into `Document` with page and offsets. No scraping.
+- Result: `pramaan ingest --symbol RELIANCE.NS --source snapshot` writes filings and results.
+- Verify unit: fixture parse test, offsets reconstruct the quote.
+- Verify live: ingest the demo snapshot and list documents.
+- Perf: n/a.
+- Tag: CORE.
+
+### PRA-014 News RSS adapter
+
+- [ ] Depends on: PRA-010
+- Files: `src/pramaan/data/providers/news.py`, `tests/test_news.py`
+- Change: read ET, Mint, Business Standard and Moneycontrol RSS. Store headline, link and a short excerpt only.
+- Result: `pramaan ingest --news` adds news documents with links.
+- Verify unit: fixture feed, no full text stored.
+- Verify live: one live feed fetch.
+- Perf: under 2 s for five feeds, first measured run, fail above 6 s.
+- Tag: SCORE.
+
+### PRA-015 Ingest CLI and stale banner
+
+- [ ] Depends on: PRA-011, PRA-013
+- Files: `src/pramaan/cli.py`, `src/pramaan/data/ingest.py`, `tests/test_ingest.py`
+- Change: one command composes providers, dedupes and writes documents. Emits freshness metadata for the UI.
+- Result: `pramaan ingest --symbol RELIANCE.NS` populates the database; a second run is idempotent.
+- Verify unit: orchestrator test with two fake providers.
+- Verify live: ingest twice, document count is stable.
+- Perf: under 10 s on the snapshot, first measured run, fail above 30 s.
+- Tag: CORE.
+
+### PRA-020 Retrieval and chunking
+
+- [ ] Depends on: PRA-002, PRA-010, PRA-013
+- Files: `src/pramaan/retrieval/chunk.py`, `retrieve.py`, `tests/test_retrieval.py`
+- Change: paragraph-aware chunking with offsets, document router, FTS5 plus embeddings with reciprocal rank fusion, dedupe, three passages per document, 40 total. SQL `as_of` filter.
+- Result: `pramaan retrieve --symbol RELIANCE.NS --query "revenue"` returns passages with doc IDs and offsets.
+- Verify unit: 20 golden queries, hit@5 at least 0.8.
+- Verify live: same command on the demo snapshot.
+- Perf: p95 under 400 ms, first measured run, fail above 800 ms.
+- Tag: CORE.
+
+### PRA-021 Table and XBRL extractor
+
+- [ ] Depends on: PRA-001, PRA-013
+- Files: `src/pramaan/extraction/tables.py`, `src/pramaan/extraction/xbrl.py`, `tests/test_tables.py`
+- Change: deterministic parsers for XBRL facts, CSV and HTML tables. Emit candidate facts with exact passages and `Decimal` values.
+- Result: `pramaan extract --run <id>` produces revenue, profit and EPS claims with exact values.
+- Verify unit: 10 gold tables, numeric fidelity 1.0.
+- Verify live: run against the demo snapshot and inspect two claims.
+- Perf: n/a.
+- Tag: CORE.
+
+### PRA-022 Narrative extractor with quote validation
+
+- [ ] Depends on: PRA-020
+- Files: `src/pramaan/extraction/narrative.py`, `prompts/extract.md`, `tests/test_narrative.py`
+- Change: schema-bound extraction of facts from passages. The quote must be a substring at the stated offsets. Entity resolution rejects other companies.
+- Result: `pramaan extract --run <id> --narrative` adds cited candidate facts.
+- Verify unit: 20 passages, 100% quote substring, 0 cross-company facts.
+- Verify live: one filing passage on the demo snapshot.
+- Perf: under 2 s per passage, first measured run, fail above 6 s.
+- Tag: CORE.
+
+---
+
+## Phase 2, verification and firewall
+
+### PRA-030 Claim verifier
+
+- [ ] Depends on: PRA-021, PRA-022
+- Files: `src/pramaan/verify/claims.py`, `prompts/entail.md`, `tests/test_verify.py`
+- Change: span check, numeric and unit check, temporal check, LLM entailment with a 0.7 threshold. State transitions `extracted` to `supported`, `contested` or `rejected`. `Entailment` protocol.
+- Result: `pramaan verify --run <id>` annotates every claim with a status and verification record.
+- Verify unit: 20 labelled pairs, supported precision at least 0.9.
+- Verify live: run on the demo snapshot and inspect one supported and one rejected claim.
+- Perf: under 1 s per claim, first measured run, fail above 3 s.
+- Tag: CORE.
+
+### PRA-031 Cross-source conflict detector
+
+- [ ] Depends on: PRA-030
+- Files: `src/pramaan/verify/conflicts.py`, `tests/test_conflicts.py`
+- Change: group claims by subject, predicate and as-of. Different values produce a `Conflict` and mark both claims contested.
+- Result: `pramaan verify --run <id>` shows both quotes for a seeded contradiction.
+- Verify unit: contradiction, agreement and near-value cases.
+- Verify live: seeded demo contradiction.
+- Perf: n/a.
+- Tag: SCORE.
+
+### PRA-032 Citation metrics and eval command
+
+- [ ] Depends on: PRA-030
+- Files: `src/pramaan/eval/citations.py`, `tests/test_citation_metrics.py`
+- Change: citation precision, recall, unsourced claim rate and numeric fidelity over a labelled set.
+- Result: `pramaan eval citations` prints values with `n`.
+- Verify unit: hand-computed small fixture.
+- Verify live: run on the demo run and the gold set.
+- Perf: n/a.
+- Tag: SCORE.
+
+### PRA-033 Evidence drawer API
+
+- [ ] Depends on: PRA-002, PRA-030
+- Files: `src/pramaan/api/evidence.py`, `tests/test_evidence.py`
+- Change: claim id to passage quote, source, fetch time, hash and offsets.
+- Result: `pramaan evidence clm_...` prints the exact quote and source.
+- Verify unit: offsets reconstruct the quote.
+- Verify live: one claim from the demo run.
+- Perf: under 100 ms, first measured run, fail above 300 ms.
+- Tag: CORE.
+
+### PRA-040 Admission policy v2
+
+- [ ] Depends on: PRA-001, PRA-010
+- Files: `src/pramaan/trust/admission.py`, `src/pramaan/trust/policy.py`, `tests/test_admission.py`
+- Change: tier capability table, material claim policy, explicit promotion of user-supplied items only after a primary source match.
+- Result: a social fraud claim is quarantined; a filing fraud claim is admitted; a promoted item changes state.
+- Verify unit: table-driven tests across every tier and materiality.
+- Verify live: the demo feed with three tiers.
+- Perf: n/a.
+- Tag: CORE.
+
+### PRA-041 Injection defense
+
+- [ ] Depends on: PRA-040, PRA-022
+- Files: `src/pramaan/security/spotlight.py`, `quarantine.py`, `scanner.py`, `tests/test_injection.py`
+- Change: randomized delimiters, Unicode normalization, zero-width stripping, instruction scanner, quarantined reader with no tools and a fixed fact schema, injection log.
+- Result: a poisoned PDF yields facts but no instruction following, and the attempt is logged.
+- Verify unit: 10 injection fixtures, 0 instruction successes.
+- Verify live: paste the poisoned document in the console, inspect the log.
+- Perf: under 2 s per document, first measured run, fail above 6 s.
+- Tag: CORE.
+
+### PRA-042 Coordination and near-duplicate detector
+
+- [ ] Depends on: PRA-040
+- Files: `src/pramaan/trust/coordination.py`, `tests/test_coordination.py`
+- Change: SimHash over shingles, Hamming distance at most 3, 24 hour burst window, source diversity. A cluster counts as one source.
+- Result: five near-identical items report one corroborating source, not five.
+- Verify unit: synthetic cluster and benign near-duplicates.
+- Verify live: feed five copied posts and inspect the admission count.
+- Perf: n/a.
+- Tag: SCORE.
+
+### PRA-043 Adversarial suite and firewall eval
+
+- [ ] Depends on: PRA-041, PRA-042
+- Files: `eval/adversarial/*.jsonl`, `src/pramaan/eval/firewall.py`, `tests/test_firewall_eval.py`
+- Change: 20 labelled attacks across six types plus 20 benign items. Report attack success rate and false quarantine rate.
+- Result: `pramaan eval firewall` prints both rates with `n`.
+- Verify unit: suite loads and labels validate.
+- Verify live: run the suite against the demo build.
+- Perf: n/a.
+- Tag: SCORE.
+
+---
+
+## Phase 3, agents and forecast
+
+### PRA-050 Evidence bundling and budgeted prompts
+
+- [ ] Depends on: PRA-030, PRA-040
+- Files: `src/pramaan/agents/bundle.py`, `prompts/base.md`, `tests/test_bundle.py`
+- Change: select supported and contested claims, attach passages, cap at 20 claims and 8k tokens, produce an `EvidenceBundle` with `truncated` and `token_estimate`. No raw documents.
+- Result: every analyst prompt is built from a bundle, never from a document.
+- Verify unit: token cap, no document text, contested claims included.
+- Verify live: inspect a bundle for the demo symbol.
+- Perf: under 50 ms, first measured run, fail above 200 ms.
+- Tag: CORE.
+
+### PRA-051 Analyst panel
+
+- [ ] Depends on: PRA-050
+- Files: `src/pramaan/agents/analysts.py`, `prompts/bull.md`, `bear.md`, `risk.md`, `tests/test_analysts.py`
+- Change: three structured calls, parallel, one round. Three model families from the registry. Reject and retry a view with an uncited argument.
+- Result: three `AgentView` objects, each argument with at least one claim id.
+- Verify unit: schema validation and uncited-argument rejection.
+- Verify live: `pramaan debate --run <id>` prints the three views.
+- Perf: p95 under 8 s for the parallel panel, first measured run, fail above 20 s.
+- Tag: CORE.
+
+### PRA-052 Judge thesis
+
+- [ ] Depends on: PRA-051
+- Files: `src/pramaan/agents/judge.py`, `prompts/judge.md`, `tests/test_judge.py`
+- Change: synthesize the three views into a `Thesis` with drivers, dissent, what would change the call and gaps. No averaging.
+- Result: the thesis names the arguments that moved it and preserves the losing view.
+- Verify unit: disagreement fixture produces non-empty dissent.
+- Verify live: `pramaan debate --run <id>` prints the thesis.
+- Perf: under 8 s, first measured run, fail above 20 s.
+- Tag: CORE.
+
+### PRA-053 Forecaster with base rate and resolution rule
+
+- [ ] Depends on: PRA-052
+- Files: `src/pramaan/forecast/forecast.py`, `base_rate.py`, `prompts/forecast.md`, `tests/test_forecast.py`
+- Change: question and resolution template, base rate from historical windows with `n`, probability adjustment with evidence ids, clamp 0.05 to 0.95, refuse when evidence is thin.
+- Result: every forecast has a rule, evidence, base rate and `n`.
+- Verify unit: template validation, clamp, refusal path, interior probability.
+- Verify live: `pramaan forecast --run <id>` prints the forecast.
+- Perf: under 8 s, first measured run, fail above 20 s.
+- Tag: CORE.
+
+### PRA-054 Backtest and calibration harness
+
+- [ ] Depends on: PRA-053
+- Files: `src/pramaan/eval/forecast.py`, `eval/forecasts/*.jsonl`, `tests/test_calibration.py`
+- Change: score resolved questions with Brier and log loss, reliability table, comparison to 0.5 and the base rate, report `n`.
+- Result: `pramaan eval forecast` prints the scores and `n`.
+- Verify unit: hand-computed Brier fixture.
+- Verify live: run on the 25 resolved questions.
+- Perf: n/a.
+- Tag: SCORE.
+
+---
+
+## Phase 4, risk and explain
+
+### PRA-060 Paper portfolio and deterministic limits
+
+- [ ] Depends on: PRA-001, PRA-002
+- Files: `src/pramaan/risk/portfolio.py`, `src/pramaan/risk/limits.py`, `src/pramaan/risk/broker.py`, `tests/test_risk.py`
+- Change: portfolio state, paper fills with slippage, limits from spec section 9.10, `Order` to `RiskDecision` with policy ids.
+- Result: an oversized order is resized or rejected with a policy id; an allowed order fills.
+- Verify unit: 10 property tests, zero breaches.
+- Verify live: `pramaan risk --order ...` on the demo portfolio.
+- Perf: under 50 ms per order, first measured run, fail above 200 ms.
+- Tag: CORE.
+
+### PRA-061 Stress scenarios and drawdown breaker
+
+- [ ] Depends on: PRA-060
+- Files: `src/pramaan/risk/stress.py`, `src/pramaan/risk/breaker.py`, `tests/test_stress.py`
+- Change: six scenarios, historical VaR and CVaR, 12% drawdown freeze with a review event.
+- Result: `pramaan stress` prints scenario losses; crossing 12% freezes new buys.
+- Verify unit: scenario math fixtures and breaker trigger.
+- Verify live: run on the demo portfolio.
+- Perf: under 200 ms, first measured run, fail above 1 s.
+- Tag: CORE.
+
+### PRA-070 Structured verdict and readability
+
+- [ ] Depends on: PRA-030, PRA-052, PRA-053, PRA-060
+- Files: `src/pramaan/explain/verdict.py`, `prompts/explain.md`, `templates/verdict.jinja`, `tests/test_verdict.py`
+- Change: `Verdict` with `SupportedSentence` objects. Numeric validator against referenced claims. One retry, then template fallback. Flesch-Kincaid grade 8 to 10. A thin-evidence run returns a `Refusal` with the missing evidence.
+- Result: `pramaan verdict --run <id>` prints a verdict with zero unsourced sentences.
+- Verify unit: unsourced sentence rejected, number mismatch rejected, template fallback, FK grade.
+- Verify live: one run on the demo symbol.
+- Perf: under 6 s, first measured run, fail above 15 s.
+- Tag: CORE.
+
+### PRA-071 Policy checker and disclosures
+
+- [ ] Depends on: PRA-070
+- Files: `src/pramaan/policy/checker.py`, `src/pramaan/policy/rules.py`, `tests/test_policy.py`
+- Change: forbidden phrase rules, advice detection, code-injected disclosures, audit fields, safe template on violation.
+- Result: every artifact has a disclosure; a seeded violation is replaced before publish.
+- Verify unit: 20 violating and 20 clean sentences, zero false negatives.
+- Verify live: publish a verdict and inspect the disclosure and audit record.
+- Perf: under 100 ms, first measured run, fail above 300 ms.
+- Tag: CORE.
+
+### PRA-072 Indic readout
+
+- [ ] Depends on: PRA-070
+- Files: `src/pramaan/explain/indic.py`, `tests/test_indic.py`
+- Change: translate the verdict and synthesize audio through Bhashini, behind a flag, with cache and a text fallback.
+- Result: a Hindi toggle renders translated text and plays audio.
+- Verify unit: mock client and cache.
+- Verify live: one TTS call if credentials are available.
+- Perf: under 3 s TTS, first measured run, fail above 8 s.
+- Tag: SCORE.
+
+---
+
+## Phase 5, API and UI
+
+### PRA-080 FastAPI app and run endpoints
+
+- [ ] Depends on: PRA-070, PRA-071, PRA-003
+- Files: `src/pramaan/api/app.py`, `src/pramaan/api/routes.py`, `tests/test_api.py`
+- Change: endpoints from spec section 9.13, Pydantic response models, run status polling, error mapping.
+- Result: `curl` starts a run, polls status and fetches the verdict.
+- Verify unit: API tests with a fake orchestrator.
+- Verify live: full run against the snapshot through HTTP.
+- Perf: p95 under 200 ms excluding the run, first measured run, fail above 500 ms.
+- Tag: CORE.
+
+### PRA-081 Judge console
+
+- [ ] Depends on: PRA-080, PRA-040, PRA-041
+- Files: `src/pramaan/api/templates/console.html`, `src/pramaan/api/static/*`, `tests/test_console.py`
+- Change: paste text or URL, choose a tier, re-run, show the diff, the quarantine log and the injection log. HTMX partial swap.
+- Result: the 90-second demo steps 3 to 5 work without a reload.
+- Verify unit: form validation and diff rendering.
+- Verify live: run the demo script on the console.
+- Perf: n/a.
+- Tag: CORE. Review-gated.
+
+### PRA-082 Verdict, evidence and risk UI
+
+- [ ] Depends on: PRA-080, PRA-033, PRA-060
+- Files: `src/pramaan/api/templates/verdict.html`, `evidence.html`, `risk.html`, `src/pramaan/api/static/*`, `tests/test_ui.py`
+- Change: verdict card, evidence drawer with highlighted span, risk tab with limits and stress.
+- Result: clicking a driver opens the cited passage with the exact highlight.
+- Verify unit: template renders every `SupportedSentence` with a citation chip.
+- Verify live: click through the demo verdict.
+- Perf: first paint under 1 s on the snapshot, first measured run, fail above 3 s.
+- Tag: CORE. Review-gated.
+
+### PRA-083 Cost and latency panel
+
+- [ ] Depends on: PRA-003, PRA-080
+- Files: `src/pramaan/api/templates/cost.html`, `tests/test_cost_panel.py`
+- Change: per-run cost, tokens, p50 and p95 latency, per-stage breakdown.
+- Result: the panel matches the trace totals.
+- Verify unit: totals reconcile with the trace.
+- Verify live: one demo run.
+- Perf: n/a.
+- Tag: SCORE. Review-gated.
+
+### PRA-084 Snapshot and replay
+
+- [ ] Depends on: PRA-080, PRA-010
+- Files: `src/pramaan/replay/store.py`, `src/pramaan/replay/render.py`, `tests/test_replay.py`
+- Change: record provider payloads, render a stored run without model calls, show an offline badge.
+- Result: with the network disabled, the demo still renders the fixture run.
+- Verify unit: replay does not call a provider.
+- Verify live: disable networking and run the demo.
+- Perf: replay under 1 s, first measured run, fail above 3 s.
+- Tag: CORE. Review-gated.
+
+---
+
+## Phase 6, evaluation and shipping
+
+### PRA-090 Filing QA suite
+
+- [ ] Depends on: PRA-020, PRA-030, PRA-032
+- Files: `eval/filing_qa/*.jsonl`, `src/pramaan/eval/qa.py`, `tests/test_qa_eval.py`
+- Change: 40 questions with gold answers and page references, run through the pipeline, score accuracy, citation precision and recall.
+- Result: `pramaan eval qa` prints all metrics with `n`.
+- Verify unit: suite schema and gold refs.
+- Verify live: run against the snapshot and the single-agent RAG baseline.
+- Perf: n/a.
+- Tag: SCORE.
+
+### PRA-091 Demo script and health checks
+
+- [ ] Depends on: PRA-080 to PRA-084
+- Files: `docs/demo-script.md`, `src/pramaan/ops/health.py`, `tests/test_health.py`
+- Change: the eight-step demo with expected output, a pre-demo health check for every provider and model, and a failure card for each step.
+- Result: the script runs end to end in under three minutes.
+- Verify unit: health check reports each dependency.
+- Verify live: timed dry run before judging.
+- Perf: whole script under 3 min, fail above 5 min.
+- Tag: REL.
+
+### PRA-092 CI
+
+- [x] Done, local `make ci` green
+- [ ] Verified in GitHub Actions, no remote exists
+- [ ] Depends on: PRA-001, PRA-002, PRA-003
+- Files: `.github/workflows/ci.yml`, `Makefile`
+- Change: ruff format check, ruff check, mypy and pytest on every push. The eval smoke step lands with PRA-090.
+- Result: a pull request shows a green check.
+- Verify unit: `make lint test`.
+- Verify live: push a branch and watch the workflow.
+- Perf: under 5 min, fail above 10 min.
+- Tag: REL.
+
+### PRA-093 Deployment
+
+- [ ] Depends on: PRA-080, PRA-084
+- Files: `Dockerfile`, `.dockerignore`, `docs/deploy.md`
+- Change: container with the snapshot, environment variables, outbound MCP check, `/health` probe.
+- Result: a public URL serves the verdict and the console.
+- Verify unit: container builds locally.
+- Verify live: `/health` returns 200 with every provider status.
+- Perf: cold start under 30 s, fail above 60 s.
+- Tag: REL.
+
+---
+
+## Review-gated
+
+These change an interaction and wait for operator review before merge.
+
+- PRA-081 judge console.
+- PRA-082 verdict, evidence and risk UI.
+- PRA-083 cost and latency panel.
+- PRA-084 snapshot and replay surface.
+
+## What stays unproven until built
+
+| Claim | Why it is unproven | Probe |
+|---|---|---|
+| The gateway supports structured outputs on every chosen model | No live key in the scaffold | One JSON-schema call per role |
+| NSE MCP covers filings as well as quotes | Only quote and index tools verified | `tools/list` on both servers |
+| XBRL parsing covers Indian result filings | No sample parsed yet | Three filings through PRA-021 |
+| Bhashini TTS latency is demo-safe | No credentials yet | One timed TTS call |
+| The deployed host can reach `mcp.nseindia.in` | Not deployed | `/health` from the host |
+| Cost per run is under $0.10 | No measured run | One measured run per role |
+| Citation precision reaches 0.9 | No labelled suite yet | PRA-032 and PRA-090 |
+| The firewall holds on unseen attacks | Only the known suite | Report residual risk, never claim zero |
