@@ -241,12 +241,13 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ### PRA-032 Citation metrics and eval command
 
+- [x] Done
 - [ ] Depends on: PRA-030
-- Files: `src/pramaan/eval/citations.py`, `tests/test_citation_metrics.py`
-- Change: citation precision, recall, unsourced claim rate and numeric fidelity over a labelled set.
-- Result: `pramaan eval citations` prints values with `n`.
-- Verify unit: hand-computed small fixture.
-- Verify live: run on the demo run and the gold set.
+- Files: `src/pramaan/eval/citations.py`, `tests/test_citations.py`, `eval/citations/q2.jsonl`
+- Change: citation precision, recall, unsourced claim rate and numeric fidelity over claims labelled by predicate and as-of.
+- Result: `pramaan eval citations --run <id> --labels <path>` prints values with counts.
+- Verify unit: hand-computed precision and recall, unlabelled exclusion, unsourced claims and numeric mismatch.
+- Verify live: precision 1.000, recall 0.750, unsourced 0.000, numeric 1.000 on the Q2 run, 4 claims, 3 supported.
 - Perf: n/a.
 - Tag: SCORE.
 

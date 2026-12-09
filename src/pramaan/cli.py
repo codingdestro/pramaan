@@ -3,6 +3,7 @@
 import argparse
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast, get_args
 
 from pydantic import BaseModel
@@ -26,6 +27,7 @@ from pramaan.db.repo import (
 )
 from pramaan.domain.ids import new_run_id
 from pramaan.domain.models import RawItem, RunContext, TrustTier
+from pramaan.eval.citations import evaluate_citations
 from pramaan.extraction import extract_claims
 from pramaan.extraction.narrative import NarrativeExtractor
 from pramaan.graph.build import run_research
@@ -233,6 +235,33 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_citation_labels(path: str) -> dict[str, bool]:
+    labels: dict[str, bool] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        record = json.loads(line)
+        key = f"{record['predicate']}@{record['as_of']}"
+        labels[key] = bool(record["supported"])
+    return labels
+
+
+def _cmd_eval_citations(args: argparse.Namespace) -> int:
+    conn = connect(args.db)
+    init_db(conn)
+    claims = list_claims(conn, args.run)
+    if not claims:
+        print(f"no claims for run {args.run}")
+        return 1
+    report = evaluate_citations(claims, _read_citation_labels(args.labels))
+    print(
+        f"precision {report.precision:.3f} recall {report.recall:.3f} "
+        f"unsourced {report.unsourced_rate:.3f} numeric {report.numeric_fidelity:.3f}"
+    )
+    print(f"claims {report.n_claims} labelled {report.n_labelled} supported {report.n_supported}")
+    return 0
+
+
 def _cmd_smoke(args: argparse.Namespace) -> int:
     try:
         model = build_chat_model(cast(Role, args.role))
@@ -300,6 +329,14 @@ def build_parser() -> argparse.ArgumentParser:
     evidence.add_argument("--claim", required=True)
     evidence.add_argument("--db", default=DEFAULT_DB)
     evidence.set_defaults(func=_cmd_evidence)
+
+    eval_parser = sub.add_parser("eval", help="Evaluation commands")
+    eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)
+    citations = eval_sub.add_parser("citations", help="Score citation quality")
+    citations.add_argument("--run", required=True)
+    citations.add_argument("--labels", required=True)
+    citations.add_argument("--db", default=DEFAULT_DB)
+    citations.set_defaults(func=_cmd_eval_citations)
 
     smoke = sub.add_parser("llm-smoke", help="Send one prompt through the gateway")
     smoke.add_argument("--role", default="judge", choices=get_args(Role))

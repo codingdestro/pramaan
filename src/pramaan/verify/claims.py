@@ -74,7 +74,7 @@ def _numbers(text: str) -> Iterator[Decimal]:
             continue
 
 
-def _number_in_text(value: Decimal, text: str) -> bool:
+def number_in_text(value: Decimal, text: str) -> bool:
     return any(number == value for number in _numbers(text))
 
 
@@ -87,7 +87,7 @@ class ClaimVerifier:
             return self._result(claim, "rejected", "numeric", 0.0, ("claim date is after the run",))
         premise = " ".join(passage.text for passage in claim.passages)
         if claim.verification.method == "numeric":
-            if isinstance(claim.value, Decimal) and not _number_in_text(claim.value, premise):
+            if isinstance(claim.value, Decimal) and not number_in_text(claim.value, premise):
                 return self._result(
                     claim,
                     "rejected",

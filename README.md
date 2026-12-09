@@ -18,7 +18,7 @@ Built for **promptwaves**, the jsmyn.labs online hackathon, 9 to 10 December 202
 
 ## Status
 
-Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection and the evidence command are in place. The graph still runs on stub nodes. Agents, risk, policy, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
+Phase 1 complete and verification started. Contracts, store, trace and cost, data providers, passage indexing, FTS retrieval, deterministic table and XBRL claims, narrative extraction behind the gateway, claim verification, conflict detection, citation metrics and the evidence command are in place. The graph still runs on stub nodes. Agents, risk, policy, web surfaces and evaluation suites are next. This README remains the contract for what we build, how it is judged, and what we will not build. The deep architecture is in `docs/spec.md`, and the PR-sized plan is in `docs/tickets.md`.
 
 ## Quick start
 
@@ -575,6 +575,9 @@ Out of scope, deliberately:
 │       └── demo/
 │           ├── filings.jsonl
 │           └── tables.jsonl
+├── eval/
+│   └── citations/
+│       └── q2.jsonl
 ├── docs/
 │   ├── spec.md              target architecture and traceability
 │   └── tickets.md           PR-sized execution plan

@@ -5,6 +5,7 @@ from .claims import (
     Entailment,
     EntailmentResult,
     LlmEntailment,
+    number_in_text,
     verify_claims,
 )
 from .conflicts import apply_conflicts
@@ -15,5 +16,6 @@ __all__ = [
     "EntailmentResult",
     "LlmEntailment",
     "apply_conflicts",
+    "number_in_text",
     "verify_claims",
 ]
