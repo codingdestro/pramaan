@@ -1,37 +1,81 @@
 {% extends "base.html" %}
 {% block title %}Risk · pramaan{% endblock %}
 {% block content %}
-  <h1>Risk</h1>
-  <p class="muted">Paper portfolio. No order leaves this system.</p>
-  <div class="card">
-    <h2>Limits</h2>
-    <ul>
-      <li>max position {{ "%.0f"|format(limits.max_position * 100) }}%</li>
-      <li>max sector {{ "%.0f"|format(limits.max_sector * 100) }}%</li>
-      <li>max new position {{ "%.0f"|format(limits.max_new_position * 100) }}%</li>
-      <li>max turnover {{ "%.0f"|format(limits.max_turnover * 100) }}%</li>
-      <li>max drawdown {{ "%.0f"|format(limits.max_drawdown * 100) }}%</li>
-      <li>cash buffer {{ "%.0f"|format(limits.cash_buffer * 100) }}%</li>
-      <li>liquidity cap {{ "%.0f"|format(limits.liquidity_cap * 100) }}% of ADV</li>
-    </ul>
-    <p class="muted">Drawdown {{ "%.1f"|format(drawdown_pct * 100) }}%</p>
+  <div class="page-head">
+    <div class="prose">
+      <h1>Risk</h1>
+      <p class="lead">
+        <span class="badge">Demo portfolio</span>
+        Paper only. No order leaves this system. As of {{ as_of }}.
+      </p>
+    </div>
   </div>
-  <div class="card">
-    <h2>Stress</h2>
-    <table>
-      <thead>
-        <tr><th>Scenario</th><th>Loss</th><th>Loss %</th><th>NAV after</th></tr>
-      </thead>
-      <tbody>
-        {% for result in results %}
+
+  <section class="card" aria-labelledby="limits-title">
+    <h2 id="limits-title">Exposure against limits</h2>
+    <div class="table-wrap" role="region" tabindex="0" aria-label="Exposure against limits">
+      <table>
+        <caption>Current exposure against portfolio limits</caption>
+        <thead>
           <tr>
-            <td>{{ result.name }}</td>
-            <td>{{ result.loss }}</td>
-            <td>{{ "%.1f"|format(result.loss_pct * 100) }}%</td>
-            <td>{{ result.nav_after }}</td>
+            <th scope="col">Limit</th>
+            <th scope="col" class="num">Current</th>
+            <th scope="col" class="num">Limit</th>
+            <th scope="col">Status</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          {% for row in limit_rows %}
+            <tr>
+              <th scope="row">{{ row.name }}</th>
+              <td class="num">{{ row.current }}</td>
+              <td class="num">{{ row.limit }}</td>
+              <td>
+                {% if row.status == "Breach" %}
+                  <span class="badge danger">Breach</span>
+                {% else %}
+                  <span class="badge success">Within limit</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="stress-title">
+    <h2 id="stress-title">Stress scenarios</h2>
+    <div class="table-wrap" role="region" tabindex="0" aria-label="Stress scenarios">
+      <table>
+        <caption>Stress loss by scenario</caption>
+        <thead>
+          <tr>
+            <th scope="col">Scenario</th>
+            <th scope="col" class="num">Loss</th>
+            <th scope="col" class="num">Loss %</th>
+            <th scope="col" class="num">NAV after</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for result in stress_rows %}
+            <tr>
+              <th scope="row">{{ result.name }}</th>
+              <td class="num">{{ result.loss|rupees }}</td>
+              <td class="num">{{ "%.1f"|format(result.loss_pct * 100) }}%</td>
+              <td class="num">{{ result.nav_after|rupees }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="card prose">
+    <summary>Glossary</summary>
+    <p><strong>NAV</strong> is the portfolio value: cash plus marked positions.</p>
+    <p><strong>ADV</strong> is average daily volume. The liquidity cap is a share of it.</p>
+    <p><strong>Drawdown</strong> is the fall from the peak NAV.</p>
+    <p><strong>p50 and p95</strong> are nearest-rank latency percentiles. They describe the sample, not a guarantee.</p>
+  </details>
 {% endblock %}

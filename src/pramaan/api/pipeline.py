@@ -25,10 +25,14 @@ from pramaan.api.schemas import (
 )
 from pramaan.config import Settings
 from pramaan.data.ingest import IngestService
+from pramaan.data.providers.base import Provider
+from pramaan.data.providers.feeds import DEFAULT_FEEDS
 from pramaan.data.providers.filings import FilingSnapshotProvider
+from pramaan.data.providers.news import NewsRssProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
 from pramaan.data.providers.registry import ProviderRegistry
 from pramaan.data.providers.yfinance import YFinanceProvider
+from pramaan.data.url import UrlFetchError, fetch_url_document
 from pramaan.db.repo import (
     connect,
     create_run,
@@ -146,12 +150,32 @@ class ResearchService:
         parent = self.get(run_id)
         if parent is None:
             return None
+        parent_verdict = parent.verdict
+        base_rate = 0.5
+        base_rate_n = 0
+        horizon_days = 28
+        if parent_verdict is not None:
+            base_rate_n = parent_verdict.base_rate_n
+            if parent_verdict.base_rate is not None and base_rate_n > 0:
+                base_rate = parent_verdict.base_rate
+            horizon_days = max(
+                7,
+                min(
+                    365,
+                    (parent_verdict.horizon_end - parent.as_of.date()).days,
+                ),
+            )
         child = RunRequest(
             symbol=parent.symbol,
             as_of=parent.as_of,
             item=request.item,
             tier=request.tier,
             source=request.source,
+            base_rate=base_rate,
+            base_rate_n=base_rate_n,
+            horizon_days=horizon_days,
+            provider_mode=parent.provider_mode,
+            url=parent.url,
         )
         return self._launch(child, parent_run_id=str(parent.id))
 
@@ -271,6 +295,19 @@ class ResearchService:
             return None
         return stored.model_copy(update={"replay": True})
 
+    def _providers(self, mode: str) -> tuple[Provider, ...]:
+        providers: list[Provider] = []
+        if mode == "live":
+            providers.extend(
+                (
+                    NseMcpProvider(),
+                    YFinanceProvider(),
+                    NewsRssProvider(DEFAULT_FEEDS),
+                )
+            )
+        providers.append(FilingSnapshotProvider(self._snapshot))
+        return tuple(providers)
+
     def _launch(self, request: RunRequest, parent_run_id: str | None) -> RunStatus:
         run_id = new_run_id()
         as_of = request.as_of or datetime.now(UTC)
@@ -282,6 +319,8 @@ class ResearchService:
             as_of=as_of,
             status="queued",
             parent_run_id=parent_run_id,
+            provider_mode=request.provider_mode,
+            url=request.url,
         )
         self._save(status)
         self._executor.submit(self._execute, run_id, request, as_of, parent_run_id)
@@ -331,10 +370,11 @@ class ResearchService:
             ),
         )
         trace = _Trace()
-        summary = IngestService(conn, (FilingSnapshotProvider(self._snapshot),)).ingest(
+        summary = IngestService(conn, self._providers(request.provider_mode)).ingest(
             request.symbol, as_of
         )
         trace.add("ingest")
+        sources = list(summary.sources)
         documents: list[Document] = []
         for doc_id in summary.document_ids:
             document = get_document(conn, doc_id)
@@ -351,6 +391,22 @@ class ResearchService:
                     as_of,
                 )
             )
+        if request.url is not None:
+            try:
+                url_document = fetch_url_document(
+                    str(request.url),
+                    symbol=request.symbol,
+                    tier=request.tier,
+                    as_of=as_of,
+                )
+            except UrlFetchError as exc:
+                raise UrlFetchError(f"URL fetch failed: {exc}") from exc
+            upsert_document(conn, url_document)
+            for passage in chunk_document(url_document):
+                upsert_passage(conn, passage)
+            documents.append(url_document)
+            sources.append("url")
+            trace.add("url")
         kept: list[Document] = []
         quarantined: list[str] = []
         suspicious: list[str] = []
@@ -376,6 +432,9 @@ class ResearchService:
                 quarantined,
                 suspicious,
                 "no extractable claims",
+                sources=tuple(sources),
+                stale=summary.stale,
+                provider_errors=summary.errors,
             )
         verified, conflicts = apply_conflicts(verify_claims(raw, as_of.date(), None))
         for claim in verified:
@@ -400,6 +459,9 @@ class ResearchService:
                 quarantined,
                 suspicious,
                 "no supported claims",
+                sources=tuple(sources),
+                stale=summary.stale,
+                provider_errors=summary.errors,
             )
         bundle = build_bundle(supported, conflicts, symbol=request.symbol, as_of=as_of)
         ledger = UsageLedger(self._prices)
@@ -427,6 +489,7 @@ class ResearchService:
             base_rate=request.base_rate,
             base_rate_n=request.base_rate_n,
             as_of=as_of,
+            horizon_days=request.horizon_days,
         )
         forecast_usage = ledger.for_stage("forecaster")
         trace.add(
@@ -448,6 +511,11 @@ class ResearchService:
                 cost_usd=ledger.totals().cost_usd,
                 quarantined=tuple(quarantined),
                 suspicious=tuple(suspicious),
+                provider_mode=request.provider_mode,
+                sources=tuple(sources),
+                stale=summary.stale,
+                provider_errors=summary.errors,
+                url=request.url,
             )
         verdict = build_verdict(symbol=request.symbol, forecast=result, thesis=thesis)
         if not check_verdict(verdict).passed:
@@ -459,11 +527,22 @@ class ResearchService:
             as_of=as_of,
             status="done",
             parent_run_id=parent_run_id,
-            verdict=self._verdict_view(verdict),
+            verdict=self._verdict_view(
+                verdict,
+                run_id=run_id,
+                as_of=as_of,
+                tier=request.tier,
+                cost_usd=ledger.totals().cost_usd,
+            ),
             trace=tuple(trace.events),
             cost_usd=ledger.totals().cost_usd,
             quarantined=tuple(quarantined),
             suspicious=tuple(suspicious),
+            provider_mode=request.provider_mode,
+            sources=tuple(sources),
+            stale=summary.stale,
+            provider_errors=summary.errors,
+            url=request.url,
         )
 
     def _store_item(
@@ -506,6 +585,10 @@ class ResearchService:
         quarantined: list[str],
         suspicious: list[str],
         reason: str,
+        *,
+        sources: tuple[str, ...],
+        stale: bool,
+        provider_errors: tuple[str, ...],
     ) -> RunStatus:
         return RunStatus(
             id=run_id,
@@ -522,13 +605,31 @@ class ResearchService:
             trace=tuple(trace.events),
             quarantined=tuple(quarantined),
             suspicious=tuple(suspicious),
+            provider_mode=request.provider_mode,
+            sources=sources,
+            stale=stale,
+            provider_errors=provider_errors,
+            url=request.url,
         )
 
-    def _verdict_view(self, verdict: Verdict) -> VerdictView:
+    def _verdict_view(
+        self,
+        verdict: Verdict,
+        *,
+        run_id: str,
+        as_of: datetime,
+        tier: TrustTier,
+        cost_usd: float,
+    ) -> VerdictView:
+        base_rate = (
+            verdict.forecast.base_rate
+            if verdict.forecast.base_rate_n and verdict.forecast.base_rate is not None
+            else None
+        )
         return VerdictView(
             symbol=verdict.symbol,
             probability=verdict.forecast.probability,
-            base_rate=verdict.forecast.base_rate or 0.5,
+            base_rate=base_rate,
             base_rate_n=verdict.forecast.base_rate_n or 0,
             horizon_end=verdict.forecast.horizon_end,
             sections=tuple(
@@ -549,4 +650,8 @@ class ResearchService:
             disclosures=verdict.disclosures,
             grade=flesch_kincaid_grade(verdict_text(verdict)),
             policy_passed=check_verdict(verdict).passed,
+            run_id=run_id,
+            as_of=as_of,
+            tier=tier,
+            cost_usd=cost_usd,
         )

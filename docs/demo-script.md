@@ -81,9 +81,9 @@ Failure card: `No parent run to diff`. Feed the item from a finished run, not fr
 
 ## Step 6. Open the evidence
 
-Click a citation chip in a driver.
+Click an `Evidence` action in a driver.
 
-Expected: the drawer shows the exact passage inside `<mark>`, the source title, the fetch time and the `sha256` prefix. The quote is the passage, not a paraphrase.
+Expected: the evidence dialog opens with focus on Close. It shows every passage inside `<mark>`, the source link, fetch time, page and character offsets, tier, status and the `sha256` prefix. Table passages stay preformatted. Close with the Close button or Escape; focus returns to the citation.
 
 Failure card: `Evidence not found`. The claim id came from a replay whose SQLite rows were removed. Rerun the run or use a stored fixture.
 

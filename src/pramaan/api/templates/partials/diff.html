@@ -1,19 +1,33 @@
 {% if diff %}
   <div class="card">
-    <h3>Diff against {{ diff.parent_run_id }}</h3>
-    <p>Added claims: {{ diff.added_claims|join(", ") or "none" }}</p>
-    <p>Removed claims: {{ diff.removed_claims|join(", ") or "none" }}</p>
+    <h3>Diff against <a href="/console/runs/{{ diff.parent_run_id }}">{{ diff.parent_run_id }}</a></h3>
+    <p>
+      Added claims:
+      {% for cid in diff.added_claims %}
+        <a href="/evidence/{{ cid }}">{{ cid[:10] }}</a>{% if not loop.last %}, {% endif %}
+      {% else %}
+        none
+      {% endfor %}
+    </p>
+    <p>
+      Removed claims:
+      {% for cid in diff.removed_claims %}
+        <a href="/evidence/{{ cid }}">{{ cid[:10] }}</a>{% if not loop.last %}, {% endif %}
+      {% else %}
+        none
+      {% endfor %}
+    </p>
     <p>
       Probability
-      {{ "%.0f"|format(diff.probability_before * 100) if diff.probability_before is not none else "n/a" }}%
+      {{ "%.1f"|format(diff.probability_before * 100) if diff.probability_before is not none else "n/a" }}%
       →
-      {{ "%.0f"|format(diff.probability_after * 100) if diff.probability_after is not none else "n/a" }}%
+      {{ "%.1f"|format(diff.probability_after * 100) if diff.probability_after is not none else "n/a" }}%
     </p>
     {% if diff.quarantined %}
-      <p class="error">Quarantined: {{ diff.quarantined|join(", ") }}</p>
+      <p class="alert error" role="alert">Quarantined: {{ diff.quarantined|join(", ") }}</p>
     {% endif %}
     {% if diff.suspicious %}
-      <p class="error">Injection log: {{ diff.suspicious|join(", ") }}</p>
+      <p class="alert warning" role="alert">Injection log: {{ diff.suspicious|join(", ") }}</p>
     {% endif %}
   </div>
 {% else %}

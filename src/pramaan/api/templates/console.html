@@ -1,22 +1,211 @@
 {% extends "base.html" %}
 {% block title %}Judge console · pramaan{% endblock %}
 {% block content %}
-  <h1>Judge console</h1>
-  <p class="muted">Add an item, pick a tier, re-run, then inspect the diff, the quarantine log and the injection log.</p>
-  <form class="card" hx-post="/console/run" hx-target="#result" hx-swap="innerHTML">
-    <label>Symbol
-      <input name="symbol" value="{{ symbol }}" required>
-    </label>
-    <label>Tier
-      <select name="tier">
-        {% for tier in tiers %}<option value="{{ tier }}">{{ tier }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Item
-      <textarea name="item" rows="4" placeholder="Paste a filing excerpt, rumour or hidden instruction"></textarea>
-    </label>
-    <button type="submit">Start a run</button>
-  </form>
-  <div id="result"></div>
-  <aside id="drawer"></aside>
+  <div class="page-head">
+    <div class="prose">
+      <h1>Judge console</h1>
+      <p class="lead">
+        Add a filing table or an excerpt, choose a tier, and start a run. Leave the
+        item empty to use the stored snapshot. A run is paper only.
+      </p>
+    </div>
+    <a class="button secondary" href="/">View latest verdict</a>
+  </div>
+
+  <section class="card" aria-labelledby="run-form-title">
+    <h2 id="run-form-title">Start a run</h2>
+    <form
+      id="run-form"
+      class="form-grid"
+      action="/console/run"
+      method="post"
+      data-disable-on-submit
+    >
+      {% if errors %}
+        <div class="alert error span-2" role="alert" tabindex="-1" data-form-alert>
+          <p><strong>Fix the highlighted fields.</strong></p>
+          {% for field, message in errors.items() %}
+            <p>{{ message }} <a href="#{{ field }}">Go to {{ field }}.</a></p>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="field">
+        <label for="symbol">Symbol <span class="hint">Required</span></label>
+        <input
+          id="symbol"
+          name="symbol"
+          value="{{ values.symbol }}"
+          required
+          autocomplete="off"
+          list="symbol-suggestions"
+          aria-describedby="symbol-help{% if errors.symbol %} symbol-error{% endif %}"
+          {% if errors.symbol %}aria-invalid="true"{% endif %}
+        >
+        <datalist id="symbol-suggestions">
+          <option value="DEMO.NS">
+          <option value="RELIANCE.NS">
+          <option value="SAMPLE.NS">
+        </datalist>
+        <p id="symbol-help" class="form-help">NSE or BSE ticker, for example DEMO.NS.</p>
+        {% if errors.symbol %}<p id="symbol-error" class="field-error">{{ errors.symbol }}</p>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="tier">Tier <span class="hint">Required</span></label>
+        <select id="tier" name="tier" aria-describedby="tier-help">
+          {% for option in tiers %}
+            <option
+              value="{{ option.value }}"
+              {% if values.tier == option.value %}selected{% endif %}
+            >{{ option.label }}</option>
+          {% endfor %}
+        </select>
+        <p id="tier-help" class="form-help">The tier controls how much the item can support.</p>
+        <details class="small">
+          <summary>What do the tiers mean?</summary>
+          <ul class="tier-help">
+            {% for option in tiers %}
+              <li><strong>{{ option.label }}.</strong> {{ option.description }}</li>
+            {% endfor %}
+          </ul>
+        </details>
+      </div>
+
+      <div class="field">
+        <label for="provider_mode">Data source</label>
+        <select id="provider_mode" name="provider_mode" aria-describedby="provider-help">
+          <option value="snapshot" {% if values.provider_mode == "snapshot" %}selected{% endif %}>Snapshot (demo)</option>
+          <option value="live" {% if values.provider_mode == "live" %}selected{% endif %}>Live providers (NSE, yfinance, news)</option>
+        </select>
+        <p id="provider-help" class="form-help">
+          Live adds NSE quotes, yfinance bars and the regulated news feed. The snapshot is the stable demo.
+        </p>
+      </div>
+
+      <div class="field span-2">
+        <label for="url">Filing URL <span class="hint">Optional</span></label>
+        <input
+          id="url"
+          name="url"
+          type="url"
+          value="{{ values.url }}"
+          aria-describedby="url-help{% if errors.url %} url-error{% endif %}"
+          {% if errors.url %}aria-invalid="true"{% endif %}
+        >
+        <p id="url-help" class="form-help">
+          Public http(s) HTML or PDF. HTML tables become claims; PDFs need a text layer. No scripts run.
+        </p>
+        {% if errors.url %}<p id="url-error" class="field-error">{{ errors.url }}</p>{% endif %}
+      </div>
+
+      <div class="field span-2">
+        <label for="item">Item <span class="hint">Optional</span></label>
+        <textarea
+          id="item"
+          name="item"
+          rows="7"
+          aria-describedby="item-help"
+        >{{ values.item }}</textarea>
+        <p id="item-help" class="form-help">
+          Paste a pipe table or a short excerpt. Use the URL field for a filing page.
+          An empty item with no URL uses the stored snapshot, which may refuse if no
+          supported claims exist.
+        </p>
+        <div class="form-actions">
+          <button type="button" class="button secondary" data-fill-sample>Use sample table</button>
+        </div>
+        <details class="sample">
+          <summary>Show a sample table</summary>
+          <pre id="sample-item">| Metric | Value | Unit |
+| Revenue | 1250 | crore |
+| Net profit | 140 | crore |</pre>
+        </details>
+      </div>
+
+      <div class="field">
+        <label for="base_rate">Base rate <span class="hint">Optional</span></label>
+        <input
+          id="base_rate"
+          name="base_rate"
+          value="{{ values.base_rate }}"
+          inputmode="decimal"
+          aria-describedby="base-rate-help{% if errors.base_rate %} base-rate-error{% endif %}"
+          {% if errors.base_rate %}aria-invalid="true"{% endif %}
+        >
+        <p id="base-rate-help" class="form-help">A number between 0 and 1. Leave blank when n is 0.</p>
+        {% if errors.base_rate %}<p id="base-rate-error" class="field-error">{{ errors.base_rate }}</p>{% endif %}
+      </div>
+
+      <div class="field">
+        <label for="base_rate_n">Resolved questions (n)</label>
+        <input
+          id="base_rate_n"
+          name="base_rate_n"
+          value="{{ values.base_rate_n }}"
+          inputmode="numeric"
+          aria-describedby="base-rate-n-help"
+        >
+        <p id="base-rate-n-help" class="form-help">Use 0 when no resolved history exists.</p>
+      </div>
+
+      <div class="field">
+        <label for="horizon_days">Horizon</label>
+        <select id="horizon_days" name="horizon_days">
+          <option value="28" {% if values.horizon_days == "28" %}selected{% endif %}>4 weeks</option>
+          <option value="56" {% if values.horizon_days == "56" %}selected{% endif %}>8 weeks</option>
+          <option value="84" {% if values.horizon_days == "84" %}selected{% endif %}>12 weeks</option>
+        </select>
+        <p class="form-help">The forecast horizon, measured from the run date.</p>
+      </div>
+
+      <div class="field form-footer">
+        <button class="button primary" type="submit">Start a run</button>
+        <p class="form-help">Paper only. Not investment advice.</p>
+      </div>
+    </form>
+  </section>
+
+  <div id="run-status" class="status" role="status" aria-live="polite" aria-atomic="true">
+    {% if run %}Run {{ run.status }}.{% endif %}
+  </div>
+
+  <section id="result" aria-busy="{{ 'true' if run and run.status in ('queued', 'running') else 'false' }}">
+    {% if run %}
+      {% include "partials/run.html" %}
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="recent-title">
+    <h2 id="recent-title">Recent runs</h2>
+    {% if runs %}
+      <div class="table-wrap" role="region" tabindex="0" aria-label="Recent runs">
+        <table>
+          <caption>Recent runs</caption>
+          <thead>
+            <tr>
+              <th scope="col">Symbol</th>
+              <th scope="col">Status</th>
+              <th scope="col">Started</th>
+              <th scope="col" class="num">Probability</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in runs %}
+              <tr>
+                <th scope="row"><a href="/console/runs/{{ item.id }}">{{ item.symbol }}</a></th>
+                <td>{{ item.status }}</td>
+                <td>{{ item.as_of.strftime("%Y-%m-%d %H:%M") }}</td>
+                <td class="num">
+                  {% if item.verdict %}{{ "%.1f"|format(item.verdict.probability * 100) }}%{% else %}n/a{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty">No runs yet. Start one above.</p>
+    {% endif %}
+  </section>
 {% endblock %}

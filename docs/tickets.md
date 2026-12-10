@@ -19,6 +19,10 @@ Tags.
 | CORE  | Irreducible path for a demo that touches all eight requirements |
 | SCORE | Raises a scored criterion, ship if time allows                  |
 | REL   | Protects the demo from failing live                             |
+| CODE  | Maintainability, tests or contract cleanup                      |
+| A11Y  | Accessibility and inclusive interaction                         |
+| PERF  | Efficiency, cost and scale                                      |
+| EVAL  | Evaluation coverage and evidence                                |
 | LATER | Post-hackathon or stretch                                       |
 
 ## Dependency graph
@@ -32,6 +36,7 @@ flowchart LR
   A --> X[Risk and explain 060-072]
   X --> U[API and UI 080-084]
   U --> S[Eval and shipping 090-093]
+  S --> Z[Score uplift 100-113]
   F --> U
   D --> U
 ```
@@ -48,6 +53,7 @@ flowchart LR
 | 6 Risk and explain | 060, 061, 070, 071                                         | Limits reject an order, the verdict is sourced and compliant |
 | 7 Surfaces         | 080, 081, 082, 084                                         | The judge console re-runs and diffs                          |
 | 8 Score            | 012, 014, 031, 032, 042, 043, 054, 072, 083, 090, 091, 093 | Suites and deployment are proven                             |
+| 9 Score uplift     | 100-113, UI-001..UI-010                                    | The four audit axes reach their targets                      |
 
 ## CORE path
 
@@ -557,6 +563,275 @@ Add `PRA-032 PRA-042 PRA-043 PRA-054 PRA-090` to the CORE path. That is 31 PRs. 
 
 ---
 
+## Phase 7: Score uplift
+
+This phase is additive to Phases 0 to 6. It targets the four audit axes: code quality 7.0, problem alignment 6.0, accessibility 4.5 and efficiency 6.5, for an overall 6.0. The targets below are estimates until the live checks run.
+
+### Score targets
+
+| Axis              |     Now |  Target | Main tickets                |
+| ----------------- | ------: | ------: | --------------------------- |
+| Code quality      |     7.0 |     8.5 | PRA-106 to PRA-109          |
+| Problem alignment |     6.0 |     8.5 | PRA-100 to PRA-105, PRA-113 |
+| Accessibility     |     4.5 |     8.0 | UI-001 to UI-010            |
+| Efficiency        |     6.5 |     8.0 | PRA-110 to PRA-112          |
+| **Overall**       | **6.0** | **8.2** |                             |
+
+### Dependency graph
+
+```mermaid
+flowchart LR
+  P0[Phases 0-6] --> A[100 live path]
+  A --> B[101 trust admission]
+  A --> C[102 risk in run]
+  A --> D[103 narrative + entailment]
+  B --> E[104 base rate + verdict audit]
+  C --> E
+  D --> E
+  A --> F[105 Market Shock feed]
+  E --> G[106 remove stub + E2E]
+  G --> H[107 split complexity]
+  H --> I[108 coverage gate]
+  G --> J[109 contract cleanup]
+  E --> K[110 incremental child + cache]
+  G --> K[110 incremental child + cache]
+  K --> L[111 timeout + backpressure]
+  L --> M[112 cost benchmark]
+  E --> N[113 real eval suites]
+  U0[UI-001 foundation] --> U1[UI-002, UI-003, UI-005]
+  U1 --> U2[UI-004, UI-006, UI-007]
+  U1 --> U3[UI-010 gate]
+  U2 --> U3
+  U3 --> U4[UI-008, UI-009]
+```
+
+### Landing order
+
+| Wave                | Tickets                            | Ends when                                                                          |
+| ------------------- | ---------------------------------- | ---------------------------------------------------------------------------------- |
+| 1 Judged path       | PRA-100, PRA-101, PRA-102, PRA-103 | The API run uses live providers, admits by tier, includes risk and reads prose     |
+| 2 Verdict and shock | PRA-104, PRA-105, PRA-106          | Numbers are backed, the shock feed works, and `pramaan run` uses the real pipeline |
+| 3 Code              | PRA-107, PRA-108, PRA-109          | C901 passes, coverage is gated, and the real pipeline has an E2E test              |
+| 4 Efficiency        | PRA-110, PRA-111, PRA-112          | A no-op child is cheap, runs are bounded, and a benchmark exists                   |
+| 5 Evidence          | PRA-113                            | The eval suites use real documents and report n with a baseline                    |
+| 6 Accessibility     | UI-001 to UI-010                   | The UI gate passes with axe, keyboard, reflow, dark and no-JS checks               |
+
+### Branch bases
+
+PRA-100, PRA-101, PRA-102, PRA-103 and UI-001 may branch from trunk after Phase 6. PRA-104 waits for PRA-101, PRA-102 and PRA-103. PRA-105 waits for PRA-100. PRA-106 waits for PRA-100 to PRA-104. PRA-107, PRA-108 and PRA-109 wait for PRA-106. PRA-110 waits for PRA-106. PRA-111 waits for PRA-110. PRA-112 waits for PRA-111. PRA-113 waits for PRA-090, PRA-101, PRA-102 and PRA-104. The UI base and dependency chain is in `docs/ui-tickets.md`.
+
+### PRA-100 Live provider path in the API run
+
+- [x] Implemented. URL fetch and live provenance are in the API path.
+- [ ] Depends on: PRA-010, PRA-013, PRA-015, PRA-091
+- Priority: P0. Size: M. Score: alignment +1.2 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/api/schemas.py`, `src/pramaan/api/ui.py`, `src/pramaan/api/templates/console.html`, `src/pramaan/api/templates/partials/run.html`, `src/pramaan/data/url.py`, `src/pramaan/data/providers/feeds.py`, `src/pramaan/data/ingest.py`, `tests/test_url.py`, `tests/test_console.py`, `pyproject.toml`
+- Change: Add `provider_mode` and `url` to `RunRequest`, and data source and filing URL fields to the console. Compose NSE, yfinance, news and snapshot providers for live mode. Fetch a public HTML or PDF URL with SSRF, size, type and redirect guards. Convert HTML tables to pipe rows; extract PDF text layers. Carry sources, stale state and provider errors in `RunStatus`. Keep quotes and bars out of model prompts.
+- Result: A live run stores the NSE quote, yfinance bars, news documents, snapshot and URL document. The page shows `Live providers`, the five sources, a stale badge when a provider is stale, and the source link. The verdict is produced from the fetched URL and admitted claims. The URL was a public page, not a filing; the user can supply a real filing URL.
+- Verify unit: `tests/test_url.py` covers HTML tables, claims, plain text, private hosts, non-http schemes, redirects to private hosts, unsupported types, size limits and broken PDFs. `tests/test_console.py` covers live URL submission and URL validation. The empty-analyst fallback has a unit test. `make ci`: 289 tests.
+- Verify live: `run_23bfaa63b8d24404` completed with `sources=nse_mcp,yfinance,news,filings,url`, `stale=true`, `provider_errors=[]`, probability 50.0%, policy passed, grade 10.9, cost $0.016581. The run fetched `https://en.wikipedia.org/wiki/Reliance_Industries`; the URL source is visible in the run.
+- Perf: Provider ingest was 1.4 s and URL fetch 0.6 s. The model stages were panel 63.0 s, judge 24.6 s and forecast 23.7 s, so the run took about 113 s. The +5 s target is not met. The budget moves to PRA-110 and PRA-112.
+- Follow-up: The live verdict was weak because the news feed is not symbol-filtered and the URL table was multi-column. `PRA-101` and `PRA-103` own that quality work.
+- Tag: CORE.
+
+### PRA-101 Trust admission and tier enforcement in the API run
+
+- [ ] Depends on: PRA-040, PRA-041, PRA-100
+- Priority: P0. Size: M. Score: alignment +1.0 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/trust`, `src/pramaan/security`, `src/pramaan/api/schemas.py`, `src/pramaan/api/templates/partials/run.html`, `tests/test_pipeline.py`
+- Change: Call `admit` for every document and apply `TIER_POLICY`. `social` and `user_supplied` cannot support a material claim. Company releases need corroboration for material terms. Run `detect_coordination` when multiple items exist. Send suspicious or unverified text through `QuarantinedReader`, not straight into extraction. Record the controls, decision and reasons. Only admitted claims enter the bundle.
+- Result: A social table item produces no supported claim. A false fraud item is contested or rejected. A poisoned document is quarantined. The console shows the decision, controls and reasons.
+- Verify unit: The tier matrix, material terms, coordination cluster, quarantine reader and a social claim excluded from the bundle.
+- Verify live: Feed a social table, a false fraud claim and a poisoned document. No social claim reaches the verdict. The quarantine log lists the pattern.
+- Perf: No extra model call unless a document is suspicious. Probe ten documents. Pass added p95 at most 10 s. Fail above 20 s.
+- Tag: CORE.
+
+### PRA-102 Risk engine in the run and verdict
+
+- [ ] Depends on: PRA-060, PRA-061, PRA-070, PRA-100
+- Priority: P0. Size: L. Score: alignment +1.0 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/risk`, `src/pramaan/explain/verdict.py`, `src/pramaan/api/schemas.py`, `src/pramaan/api/ui.py`, `src/pramaan/api/templates/risk.html`, `tests/test_pipeline.py`
+- Change: Build or load a paper portfolio for the run. Evaluate the proposed position or order with `RiskEngine.evaluate`. Apply `apply_fill` only for an allowed or resized order. Pass `risk_decisions` into `build_verdict` and expose the risk result in `RunStatus` and `VerdictView`. Replace the hardcoded `/risk` portfolio with the run portfolio. Show current exposure, limit and breach. Wire the drawdown freeze and stress results.
+- Result: A 30% order is rejected at the 8% position limit and the 25% sector limit. A 2% order is allowed and filled on paper. The verdict has a Risk section with policy IDs. `/risk` shows 30% current against 8% and 25% limits, both as breaches.
+- Verify unit: Allow, reject, resize, drawdown freeze, no order bypass, paper fill and NAV from the portfolio.
+- Verify live: Run `DEMO.NS`, submit a 30% order and a 2% order from the console or API, and check the risk tab and verdict.
+- Perf: Risk evaluation is pure and under 10 ms. No model call. Fail above 50 ms.
+- Tag: CORE.
+
+### PRA-103 Narrative extraction and entailment in the API run
+
+- [ ] Depends on: PRA-021, PRA-030, PRA-100
+- Priority: P1. Size: M. Score: alignment +0.8 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/extraction/narrative.py`, `src/pramaan/verify`, `tests/test_pipeline.py`
+- Change: Route prose and news documents through `NarrativeExtractor`. Require the quote to be an exact substring. Reject facts about another entity. Keep numbers on the deterministic table and XBRL path. Pass `LlmEntailment` to `verify_claims` for narrative claims. Cap passages. A missing entailment result becomes contested, never supported. Do not let the extractor write a supported claim directly.
+- Result: A prose filing or news excerpt yields quoted claims with supported or contested status. A false claim is contested or rejected. A table still uses numeric verification.
+- Verify unit: Quote substring, hallucinated quote dropped, wrong entity rejected, entailment labels, no model numbers.
+- Verify live: Feed a prose filing and a false fraud claim. The prose claim cites the quote. The false claim is not supported.
+- Perf: One call per passage, capped at six. Baseline p95 is 39.3 s. Pass added p95 at most 10 s. Fail above 20 s.
+- Tag: SCORE.
+
+### PRA-104 Historical base rate, verdict numeric check and policy audit
+
+- [ ] Depends on: PRA-053, PRA-070, PRA-071, PRA-101, PRA-102, PRA-103
+- Priority: P1. Size: M. Score: alignment +0.8 (estimate).
+- Files: `src/pramaan/forecast`, `src/pramaan/explain`, `src/pramaan/policy`, `src/pramaan/api/pipeline.py`, `src/pramaan/api/schemas.py`, `tests/test_pipeline.py`
+- Change: Compute the base rate from resolved historical outcomes with the same symbol, benchmark and horizon. Record `n`. If `n` is too small, return no base rate, not 0.5 with n=0. Add a verdict numeric validator that extracts every number and checks it against referenced claims, the forecast and risk figures. Reject and retry once, then use the deterministic template. Enforce the 8 to 10 grade target. Persist a policy audit with run id, models, prompt hashes, evidence ids, cost and policy verdict.
+- Result: A run with n=0 shows `No base rate supplied`. A 0.999 probability shows `99.9%`. A bad driver number is rejected and retried. The audit is queryable by run id.
+- Verify unit: Number mismatch, retry, grade outside target, audit fields, base rate with n and no base rate with n=0.
+- Verify live: Run `DEMO.NS`, inspect the verdict and audit. Seed a bad number and confirm the deterministic fallback.
+- Perf: The validator is pure. One retry adds at most one model call. Pass added p95 at most 5 s. Fail above 10 s.
+- Tag: SCORE.
+
+### PRA-105 Market Shock feed
+
+- [ ] Depends on: PRA-100, PRA-080, PRA-081
+- Priority: P1. Size: M. Score: alignment +0.5 (estimate).
+- Files: `src/pramaan/api/routes.py`, `src/pramaan/api/schemas.py`, `src/pramaan/api/pipeline.py`, `src/pramaan/api/templates/console.html`, `src/pramaan/data/providers`, `tests/test_pipeline.py`
+- Change: Accept a shock as text or an allowlisted URL, with tier and `as_of`. Fetch with size, MIME and redirect checks. For a live quote or news shock, refresh the selected provider and start a child run. Show the diff, quarantine and stale state. Keep URL fetching behind the firewall and never send raw HTML to a model.
+- Result: A rate-hike news item refreshes prices and starts a child run. A fake fraud claim is verified before it can support a claim. A poisoned document is quarantined and appears in the diff.
+- Verify unit: URL allowlist, size, MIME, redirect, fetch failure, `as_of` and diff.
+- Verify live: Inject a rate-hike news item, a fake fraud claim and a poisoned document. The diff shows the child and the quarantine.
+- Perf: URL fetch under 5 s. Child run under 60 s. Fail above 90 s.
+- Tag: SCORE.
+
+### PRA-106 Remove the stub graph and add the real E2E test
+
+- [ ] Depends on: PRA-100, PRA-101, PRA-102, PRA-103, PRA-104
+- Priority: P0. Size: M. Score: code +0.8 (estimate).
+- Files: `src/pramaan/graph/build.py`, `src/pramaan/graph/nodes.py`, `src/pramaan/cli.py`, `src/pramaan/api/pipeline.py`, `tests/test_pipeline.py`
+- Change: Delete the placeholder graph or route `pramaan run` to `ResearchService` through one extracted run function. Remove the fixed 0.55 forecast and the stub explain node. Add an E2E test with fake chat models, a temp SQLite database and the snapshot fixture. Assert a cited verdict, a refusal, a quarantine and trace/cost totals.
+- Result: `pramaan run` produces the same verdict as the API. The test fails if the real pipeline breaks.
+- Verify unit: The new test runs under `make ci` without a key. Existing graph tests are removed or rewritten against the real path.
+- Verify live: `pramaan run --symbol DEMO.NS` returns a cited verdict and a cost.
+- Perf: The test stays under 5 s. The run path has no added latency. Fail above 10 s.
+- Tag: CORE, CODE.
+
+### PRA-107 Decompose the complexity hotspots
+
+- [ ] Depends on: PRA-106
+- Priority: P1. Size: M. Score: code +0.4 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/api/ui.py`, `src/pramaan/cli.py`, `src/pramaan/security/coordination.py`, `pyproject.toml`, `tests/test_pipeline.py`
+- Change: Split `ResearchService._run` into ingest, admit, extract, verify, debate, forecast, risk, explain and check stages. Split `create_ui_router` into route modules. Split `_cmd_verdict`. Split `detect_coordination`. Enable ruff C901 at threshold 10. No behavior change.
+- Result: `ruff check --select C901` passes. The 257 tests stay green. The demo output is unchanged.
+- Verify unit: `make ci` and the C901 check.
+- Verify live: The demo run and console are unchanged.
+- Perf: No runtime change. Fail if p95 grows by more than 2 s.
+- Tag: CODE.
+
+### PRA-108 Coverage and CI gate
+
+- [ ] Depends on: PRA-106, PRA-107
+- Priority: P1. Size: S. Score: code +0.3 (estimate).
+- Files: `pyproject.toml`, `Makefile`, `.github/workflows/ci.yml`, `tests`
+- Change: Add coverage with a measured baseline and a ratchet. Require a floor for `api/pipeline`, `security`, `risk` and `policy`. Run C901 and the QA schema test in CI. Keep the gate offline.
+- Result: `make ci` reports coverage and fails below the floor. The CI run stays under 5 minutes.
+- Verify unit: `make ci`.
+- Verify live: A local push to the CI workflow, or the documented local equivalent while there is no remote.
+- Perf: CI under 5 min. Fail above 10 min.
+- Tag: CODE.
+
+### PRA-109 Contract and dead-field cleanup
+
+- [ ] Depends on: PRA-106
+- Priority: P2. Size: S. Score: code +0.2 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/api/ui.py`, `src/pramaan/api/templates`, `src/pramaan/eval/qa.py`, `tests`
+- Change: Fix `base_rate or 0.5` so a real zero is not replaced. Use `RunCostRow.symbol` in the cost table and `claim.url` in evidence. Use or remove the unused `--accent` and `--warn` tokens. Use the run mode instead of hardcoding `live`. Move the QA gold doc ids into a manifest generated from the fixture so a text edit fails loudly, not silently.
+- Result: No unused fields or magic fallbacks remain. The QA suite fails with a clear message when the fixture changes.
+- Verify unit: `ruff`, `mypy`, the QA schema test and the cost/evidence tests.
+- Verify live: The cost table shows the symbol and the evidence shows the source URL.
+- Perf: No change.
+- Tag: CODE.
+
+### PRA-110 Incremental child runs and prompt cache
+
+- [ ] Depends on: PRA-100, PRA-101, PRA-102, PRA-103, PRA-104, PRA-106
+- Priority: P1. Size: M. Score: efficiency +0.6 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/observability/metered.py`, `src/pramaan/llm/client.py`, `src/pramaan/db/repo.py`, `tests/test_pipeline.py`
+- Change: Persist a parent run snapshot with documents, claims, bundle, views, thesis and forecast. A child ingests only the new item and reuses the parent evidence. If the child adds no supported claim, reuse the parent thesis and forecast and record `reused` in the trace. If it adds a claim, rerun only the affected stages. Add a run-scoped prompt cache keyed by model and prompt hash. Never reuse across different evidence or `as_of`.
+- Result: A child that adds no claim makes zero model calls and returns the parent verdict with a diff. A child that adds a claim reruns the panel and judge. A repeated prompt is a cache hit.
+- Verify unit: Fake model call counts, no-op child, changed child, cache miss on changed prompt, no cross-run reuse.
+- Verify live: Feed the same item twice. The child cost is zero and p95 is under 5 s. Feed a correction and confirm the panel reruns.
+- Perf: No-op child p95 under 5 s. Fail above 15 s. Cached prompt cost 0.
+- Tag: PERF.
+
+### PRA-111 Timeouts, cancellation, backpressure and bounded history
+
+- [ ] Depends on: PRA-100, PRA-110
+- Priority: P1. Size: M. Score: efficiency +0.4 (estimate).
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/api/service.py`, `src/pramaan/api/routes.py`, `src/pramaan/api/ui.py`, `tests/test_pipeline.py`
+- Change: Add a per-run deadline and model call timeout. Add `POST /runs/{id}/cancel`. Bound the executor queue and return queued or 429 instead of growing memory. Keep only the recent N runs in memory and load older runs from replay. Aggregate cost in SQL with a limit. Do not scan every run on each cost request.
+- Result: A hung model is cancelled at the deadline. A third concurrent run queues or returns 429. History is bounded. The cost page stays fast with 100 runs.
+- Verify unit: Deadline, cancel, queue cap, eviction and cost aggregation.
+- Verify live: A slow fake model, three concurrent runs and a 100-run cost page.
+- Perf: Cancelled run ends within the deadline. Cost page p95 under 200 ms at 100 runs. Fail above 500 ms.
+- Tag: PERF, REL.
+
+### PRA-112 Cost and quality benchmark
+
+- [ ] Depends on: PRA-100 to PRA-111
+- Priority: P2. Size: S. Score: efficiency +0.2 (estimate).
+- Files: `scripts/benchmark.py`, `docs/benchmarks.md`, `Makefile`
+- Change: Measure ten runs per model and provider mode. Report p50, p95, tokens, cost per run and per-stage share with `n`. Compare cheap and production. Add a budget check and a stored result.
+- Result: A reproducible report with n, p50/p95, cost and the panel share. The cheap path stays under the budget.
+- Verify unit: The script runs with a fake ledger.
+- Verify live: Ten live cheap-mode runs, then one production run if budget allows.
+- Perf: Pass at most $0.10 per cheap run and p95 at most 60 s. Fail above $0.20 or 90 s.
+- Tag: PERF, EVAL.
+
+### PRA-113 Real evaluation suites for the judged claims
+
+- [ ] Depends on: PRA-090, PRA-101, PRA-102, PRA-104
+- Priority: P1. Size: L. Score: alignment +0.6 (estimate).
+- Files: `eval/filing_qa`, `eval/citations`, `eval/adversarial`, `eval/forecasts`, `eval/risk`, `tests`
+- Change: Replace the synthetic three-document QA with a 40-question set from real filings. Add a labelled citation precision and recall suite. Add unseen adversarial cases for coordination and material claims. Add risk scenarios with expected allow, reject and resize. Add resolved forecast outcomes with a base rate. Report `n` and the baseline for every score. Do not claim a metric without a labelled set.
+- Result: `pramaan eval qa`, `citations`, `firewall`, `forecast` and the risk suite print `n`, the score and the baseline. A failing threshold blocks the score claim.
+- Verify unit: Schema, gold refs and deterministic scoring.
+- Verify live: Run every suite against the real documents and the current models.
+- Perf: The full suite under 10 min. Fail above 20 min.
+- Tag: SCORE, EVAL.
+
+### Accessibility delivery
+
+The accessibility PRs are already specified in `docs/ui-tickets.md`. Do not duplicate them here.
+
+- Land UI-001 first.
+- Then UI-002, UI-003 and UI-005.
+- Then UI-004, UI-006 and UI-007.
+- Then UI-008 and UI-009.
+- UI-010 is the release gate.
+
+The gate passes when axe reports zero serious or critical issues in light and dark at 1440 and 390, the keyboard-only run completes, the evidence dialog returns focus, no page scrolls horizontally at 320, and the manual screen reader checklist passes.
+
+### Phase 7 review-gated
+
+These change an interaction or a scored behavior and wait for operator review.
+
+- PRA-100 live provider path.
+- PRA-101 trust admission.
+- PRA-102 risk in the run.
+- PRA-103 narrative and entailment.
+- PRA-104 base rate, verdict check and audit.
+- PRA-105 Market Shock feed.
+- PRA-106 real run path and E2E test.
+- PRA-110 incremental child runs.
+- PRA-111 cancel and queue behavior.
+- UI-001 to UI-010.
+
+### Phase 7 stays unproven
+
+| Claim                                              | Why it is unproven                  | Probe                            |
+| -------------------------------------------------- | ----------------------------------- | -------------------------------- |
+| Live providers work on the judging network         | Only health checked, not in the run | One live run per provider        |
+| Trust precision and recall on unseen attacks       | Only the known suite exists         | Unseen adversarial set           |
+| Risk integration matches a real paper portfolio    | No broker, no real orders           | Ten paper fills with limits      |
+| Historical base rates have enough data             | No resolved history yet             | Base rate on three symbols       |
+| Incremental reuse is correct when evidence changes | No parent snapshot yet              | Child with one new claim         |
+| Accessibility works with a real screen reader      | No assistive technology run yet     | NVDA or VoiceOver checklist      |
+| Production cost and latency are acceptable         | Measured only in cheap mode, n=3    | Ten production runs              |
+| The score targets are realistic                    | Estimates, not measured             | Re-run the audit after each wave |
+
+---
+
 ## Review-gated
 
 These change an interaction and wait for operator review before merge.
@@ -565,6 +840,8 @@ These change an interaction and wait for operator review before merge.
 - PRA-082 verdict, evidence and risk UI.
 - PRA-083 cost and latency panel.
 - PRA-084 snapshot and replay surface.
+- PRA-100 to PRA-106, PRA-110 and PRA-111 from the score-uplift phase.
+- UI-001 to UI-010 from `docs/ui-tickets.md`.
 
 ## What stays unproven until built
 

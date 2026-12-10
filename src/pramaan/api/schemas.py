@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, HttpUrl
 
 from pramaan.data.providers.base import ProviderHealth
 from pramaan.domain.models import (
@@ -28,6 +28,9 @@ class RunRequest(Contract):
     source: str = "api"
     base_rate: float = Field(default=0.5, gt=0, lt=1)
     base_rate_n: int = Field(default=0, ge=0)
+    horizon_days: int = Field(default=28, ge=7, le=365)
+    provider_mode: Literal["snapshot", "live"] = "snapshot"
+    url: HttpUrl | None = None
 
 
 class FeedRequest(Contract):
@@ -51,7 +54,7 @@ class SectionView(Contract):
 class VerdictView(Contract):
     symbol: Symbol
     probability: float = Field(gt=0, lt=1)
-    base_rate: float = Field(gt=0, lt=1)
+    base_rate: float | None = Field(default=None, gt=0, lt=1)
     base_rate_n: int = Field(ge=0)
     horizon_end: date
     sections: tuple[SectionView, ...] = Field(min_length=1)
@@ -59,6 +62,10 @@ class VerdictView(Contract):
     grade: float
     policy_passed: bool
     replay: bool = False
+    run_id: RunId | None = None
+    as_of: datetime | None = None
+    tier: TrustTier | None = None
+    cost_usd: float = Field(default=0.0, ge=0)
 
 
 class RunStatus(Contract):
@@ -75,6 +82,11 @@ class RunStatus(Contract):
     quarantined: tuple[str, ...] = ()
     suspicious: tuple[str, ...] = ()
     replay: bool = False
+    provider_mode: Literal["snapshot", "live"] = "snapshot"
+    sources: tuple[str, ...] = ()
+    stale: bool = False
+    provider_errors: tuple[str, ...] = ()
+    url: HttpUrl | None = None
 
 
 class PassageView(Contract):

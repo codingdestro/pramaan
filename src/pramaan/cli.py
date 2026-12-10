@@ -13,6 +13,7 @@ from pramaan.agents.bundle import build_bundle
 from pramaan.agents.judge import JudgeError, build_judge
 from pramaan.data.ingest import IngestService
 from pramaan.data.providers.base import Provider
+from pramaan.data.providers.feeds import DEFAULT_FEEDS
 from pramaan.data.providers.filings import FilingSnapshotProvider
 from pramaan.data.providers.news import NewsRssProvider
 from pramaan.data.providers.nse_mcp import NseMcpProvider
@@ -56,10 +57,6 @@ from pramaan.verify import LlmEntailment, apply_conflicts, verify_claims
 
 DEFAULT_SNAPSHOT = "data/snapshots/demo/filings.jsonl"
 DEFAULT_DB = "data/pramaan.db"
-DEFAULT_FEEDS = (
-    "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
-    "https://www.livemint.com/rss/markets",
-)
 
 
 def _jsonable(state: dict[str, Any]) -> dict[str, Any]:

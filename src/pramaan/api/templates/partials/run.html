@@ -1,63 +1,178 @@
+{% set running = run.status in ("queued", "running") %}
+{% set stage = run.trace[-1].stage if run.trace else "starting" %}
+{% if oob %}
+  <div
+    id="run-status"
+    class="status"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+    hx-swap-oob="innerHTML"
+  >
+    {% if run.status == "queued" %}
+      Run queued.
+    {% elif run.status == "running" %}
+      Running. Current stage: {{ stage }}.
+    {% elif run.status == "failed" %}
+      Run failed. Review the error.
+    {% else %}
+      Run done. {{ "Verdict ready." if run.verdict else "Review the result." }}
+    {% endif %}
+  </div>
+{% endif %}
+
 <div
   id="run-{{ run.id }}"
-  {% if run.status in ("queued", "running") %}
+  class="run"
+  data-run-state="{{ run.status }}"
+  aria-busy="{{ 'true' if running else 'false' }}"
+  {% if running %}
     hx-get="/console/run/{{ run.id }}"
-    hx-trigger="every 1s"
+    hx-trigger="every 1s [!document.hidden]"
     hx-swap="outerHTML"
   {% endif %}
 >
-  <p>
-    <strong>{{ run.id }}</strong> · {{ run.status }}
-    {% if run.parent_run_id %}· child of {{ run.parent_run_id }}{% endif %}
-    {% if run.replay %}<span class="chip">replay</span>{% endif %}
-  </p>
-  {% if run.status in ("queued", "running") %}
+  <div class="run-header">
+    <p>
+      <strong>{{ run.symbol }}</strong>
+      · {{ run.status }}
+      {% if run.parent_run_id %}· child of <a href="/console/runs/{{ run.parent_run_id }}">{{ run.parent_run_id }}</a>{% endif %}
+      {% if run.replay %}<span class="badge">Offline replay</span>{% endif %}
+    </p>
+    <p class="muted small">
+      Run <a href="/console/runs/{{ run.id }}">{{ run.id }}</a>
+      · {{ run.as_of.strftime("%Y-%m-%d %H:%M %Z") }}
+    </p>
+    <p class="muted small">
+      {% if run.provider_mode == "live" %}<span class="badge">Live providers</span>{% else %}<span class="badge">Snapshot</span>{% endif %}
+      {% if run.sources %}· sources {{ run.sources|join(", ") }}{% endif %}
+      {% if run.stale %}<span class="badge danger">Stale</span>{% endif %}
+      {% if run.url %}· <a href="{{ run.url }}" rel="noopener">Source URL</a>{% endif %}
+    </p>
+    {% if run.provider_errors %}
+      <div class="alert warning" role="alert">
+        <p><strong>Provider warnings.</strong></p>
+        <ul>{% for error in run.provider_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if running %}
     <p class="muted">Researching. This page polls until the run finishes.</p>
+    {% if run.trace %}<p class="muted small">Last stage: {{ stage }}.</p>{% endif %}
   {% elif run.status == "failed" %}
-    <p class="error">{{ run.error }}</p>
+    <div class="alert error" role="alert" tabindex="-1" data-run-error>
+      <h2>Run failed</h2>
+      <p>{{ run.error or "The run failed without a message." }}</p>
+      <p><a class="button secondary" href="/console">Start another run</a></p>
+    </div>
   {% else %}
     {% if run.verdict %}
-      <h2>{{ run.verdict.symbol }} · {{ "%.0f"|format(run.verdict.probability * 100) }}%</h2>
+      <h2 data-focus-verdict tabindex="-1">
+        {{ run.verdict.symbol }} · {{ "%.1f"|format(run.verdict.probability * 100) }}%
+      </h2>
+      <dl class="meta-grid">
+        <dt>Horizon</dt><dd>{{ run.verdict.horizon_end }}</dd>
+        <dt>Base rate</dt>
+          <dd>
+            {% if run.verdict.base_rate_n > 0 and run.verdict.base_rate is not none %}
+              {{ "%.0f"|format(run.verdict.base_rate * 100) }}% from {{ run.verdict.base_rate_n }} resolved questions
+            {% else %}
+              No base rate supplied
+            {% endif %}
+          </dd>
+        <dt>Cost</dt><dd>{{ run.verdict.cost_usd|money }} list rate</dd>
+      </dl>
       {% for section in run.verdict.sections %}
-        <h3>{{ section.title }}</h3>
+        <h3 id="{{ section.title|lower|replace(' ', '-') }}">{{ section.title }}</h3>
         <ul>
           {% for sentence in section.sentences %}
             <li>
               {{ sentence.text }}
               {% for cid in sentence.claim_ids %}
-                <button class="chip" hx-get="/evidence/{{ cid }}" hx-target="#drawer" hx-swap="innerHTML">{{ cid[:10] }}</button>
+                <a
+                  class="chip"
+                  href="/evidence/{{ cid }}"
+                  hx-get="/evidence/{{ cid }}"
+                  hx-target="#evidence-body"
+                  hx-swap="innerHTML"
+                  data-evidence-trigger
+                  aria-label="Show evidence for {{ sentence.text }}"
+                >Evidence</a>
               {% endfor %}
             </li>
           {% endfor %}
         </ul>
       {% endfor %}
-      <p class="muted">
-        grade {{ "%.1f"|format(run.verdict.grade) }}
-        · policy {{ "passed" if run.verdict.policy_passed else "failed" }}
+      {% set grade_status = "inside the 8-10 target" if 8 <= run.verdict.grade <= 10 else ("above target" if run.verdict.grade > 10 else "below target") %}
+      <p class="muted small">
+        Readability {{ "%.1f"|format(run.verdict.grade) }}, {{ grade_status }}.
+        {% if run.verdict.policy_passed %}
+          <span class="badge success">Policy passed</span>
+        {% else %}
+          <span class="badge danger" role="alert">Blocked by policy</span>
+        {% endif %}
       </p>
+      {% for disclosure in run.verdict.disclosures %}
+        <p class="muted small">{{ disclosure }}</p>
+      {% endfor %}
     {% elif run.refusal %}
-      <p>Refused: {{ run.refusal.reason }}</p>
-      <ul>
-        {% for item in run.refusal.missing %}<li>missing {{ item }}</li>{% endfor %}
-      </ul>
+      <div class="alert warning">
+        <h2>Refused</h2>
+        <p>{{ run.refusal.reason }}</p>
+        <ul>
+          {% for item in run.refusal.missing %}<li>Missing {{ item }}</li>{% endfor %}
+        </ul>
+      </div>
     {% endif %}
+
     {% if run.quarantined %}
-      <p class="error">Quarantined {{ run.quarantined|length }} document(s).</p>
+      <div class="alert error" role="alert">
+        <p><strong>Quarantined {{ run.quarantined|length }} document(s).</strong></p>
+        <p class="small">{{ run.quarantined|join(", ") }}</p>
+      </div>
     {% endif %}
     {% if run.suspicious %}
-      <p class="error">Injection log: {{ run.suspicious|join(", ") }}</p>
+      <div class="alert warning" role="alert">
+        <p><strong>Injection log.</strong> {{ run.suspicious|join(", ") }}</p>
+      </div>
     {% endif %}
-    <form hx-post="/console/feed/{{ run.id }}" hx-target="#result" hx-swap="innerHTML">
-      <label>Add an item and re-run
-        <textarea name="item" rows="3" required></textarea>
-      </label>
-      <label>Tier
-        <select name="tier">
-          {% for tier in tiers %}<option value="{{ tier }}">{{ tier }}</option>{% endfor %}
+
+    <form
+      class="form-grid"
+      action="/console/feed/{{ run.id }}"
+      method="post"
+      data-disable-on-submit
+    >
+      <div class="field span-2">
+        <label for="feed-item-{{ run.id }}">Add an item and re-run</label>
+        <textarea
+          id="feed-item-{{ run.id }}"
+          name="item"
+          rows="4"
+          required
+          aria-describedby="feed-help-{{ run.id }}"
+        >{{ feed_values.item or "" }}</textarea>
+        <p id="feed-help-{{ run.id }}" class="form-help">
+          The child run keeps the parent for the diff. It is paper only.
+        </p>
+      </div>
+      <div class="field">
+        <label for="feed-tier-{{ run.id }}">Tier</label>
+        <select id="feed-tier-{{ run.id }}" name="tier">
+          {% for option in tiers %}
+            <option
+              value="{{ option.value }}"
+              {% if (feed_values.tier or "user_supplied") == option.value %}selected{% endif %}
+            >{{ option.label }}</option>
+          {% endfor %}
         </select>
-      </label>
-      <button type="submit">Re-run with this item</button>
+      </div>
+      <div class="field form-footer">
+        <button class="button primary" type="submit">Re-run with this item</button>
+      </div>
     </form>
+
     {% if run.parent_run_id %}
       <div
         id="diff-{{ run.id }}"

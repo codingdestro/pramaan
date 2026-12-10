@@ -1,18 +1,39 @@
 {% if claim %}
-  <div class="card">
-    <h3>{{ claim.predicate }} · {{ claim.value }}{% if claim.unit %} {{ claim.unit }}{% endif %}</h3>
-    <p>
-      {{ claim.before }}<mark>{{ claim.passages[0].text }}</mark>{{ claim.after }}
-    </p>
-    <p class="muted">
-      {{ claim.title or "Untitled source" }}
-      {% if claim.source %}· {{ claim.source }}{% endif %}
-      {% if claim.fetched_at %}· fetched {{ claim.fetched_at }}{% endif %}
-    </p>
-    {% if claim.content_hash %}
-      <p class="muted">sha256 {{ claim.content_hash[:16] }}…</p>
-    {% endif %}
-  </div>
+  <article class="card" aria-labelledby="evidence-claim-title">
+    <h2 id="evidence-claim-title">
+      {{ claim.predicate }} · {{ claim.value }}{% if claim.unit %} {{ claim.unit }}{% endif %}
+    </h2>
+    <p><span class="badge">{{ claim.status }}</span></p>
+    <dl class="meta-grid">
+      <dt>As of</dt><dd>{{ claim.as_of }}</dd>
+      <dt>Tier</dt><dd>{{ claim.tier }}</dd>
+      <dt>Source</dt>
+        <dd>
+          {% if claim.url %}
+            <a href="{{ claim.url }}" rel="noopener">{{ claim.title or claim.url }}</a>
+          {% else %}
+            {{ claim.title or "Untitled source" }}
+          {% endif %}
+        </dd>
+      <dt>Fetched</dt><dd>{{ claim.fetched_at or "unknown" }}</dd>
+      <dt>sha256</dt><dd>{% if claim.content_hash %}<code>{{ claim.content_hash[:16] }}…</code>{% else %}n/a{% endif %}</dd>
+    </dl>
+    <ol class="passages">
+      {% for passage in claim.passages %}
+        <li>
+          <p class="muted small">
+            Page {{ passage.page if passage.page is not none else "unknown" }}
+            · characters {{ passage.char_start }} to {{ passage.char_end }}
+          </p>
+          {% if loop.first and claim.before is not none %}
+            <pre class="passage-text">{{ claim.before }}<mark>{{ passage.text }}</mark>{{ claim.after }}</pre>
+          {% else %}
+            <pre class="passage-text"><mark>{{ passage.text }}</mark></pre>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </article>
 {% else %}
-  <p>Evidence not found.</p>
+  <p class="alert error" role="alert">Evidence not found.</p>
 {% endif %}

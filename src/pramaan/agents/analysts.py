@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from pramaan.agents.base import ChatInvoker
 from pramaan.config import Settings
-from pramaan.domain.models import AgentView, EvidenceBundle
+from pramaan.domain.models import AgentView, Argument, EvidenceBundle
 from pramaan.llm.client import build_chat_model
 from pramaan.llm.registry import MODELS
 from pramaan.observability.metered import MeteredChatModel
@@ -18,6 +18,16 @@ from pramaan.util.json import parse_json_object
 
 AnalystRole = Literal["bull", "bear", "risk"]
 ROLES: tuple[AnalystRole, ...] = ("bull", "bear", "risk")
+STANCE_BY_ROLE: dict[AnalystRole, Literal["positive", "negative", "cautious"]] = {
+    "bull": "positive",
+    "bear": "negative",
+    "risk": "cautious",
+}
+KIND_BY_ROLE: dict[AnalystRole, Literal["thesis", "counter", "risk"]] = {
+    "bull": "thesis",
+    "bear": "counter",
+    "risk": "risk",
+}
 
 ROLE_BRIEFS: dict[AnalystRole, str] = {
     "bull": "Argue the strongest evidence-backed positive case. Stance positive.",
@@ -46,13 +56,48 @@ class AnalystPanel:
         model: ChatInvoker = self._models[role]
         prompt = self._prompt(role, bundle)
         last_error: Exception | None = None
+        empty_response = False
         for _ in range(retries + 1):
             response = model.invoke(prompt)
+            text = str(response.content)
             try:
-                return self._parse(role, bundle, str(response.content))
+                payload = parse_json_object(text)
+            except ValueError as exc:
+                last_error = exc
+                empty_response = False
+                continue
+            if not payload:
+                last_error = AnalystError("empty response")
+                empty_response = True
+                continue
+            empty_response = False
+            try:
+                return self._parse(role, bundle, text)
             except (ValidationError, ValueError, AnalystError) as exc:
                 last_error = exc
+        if empty_response and bundle.claims:
+            return self._fallback(role, bundle)
         raise AnalystError(f"{role} analyst returned an invalid view: {last_error}")
+
+    def _fallback(self, role: AnalystRole, bundle: EvidenceBundle) -> AgentView:
+        claim = bundle.claims[0]
+        unit = f" {claim.unit}" if claim.unit else ""
+        stance = STANCE_BY_ROLE[role]
+        kind = KIND_BY_ROLE[role]
+        return AgentView(
+            role=role,
+            stance=stance,
+            arguments=(
+                Argument(
+                    text=f"{claim.predicate.replace('_', ' ')} is {claim.value}{unit}.",
+                    claim_ids=(claim.id,),
+                    kind=kind,
+                ),
+            ),
+            assumptions=(),
+            open_questions=(),
+            confidence=0.5,
+        )
 
     def _parse(self, role: AnalystRole, bundle: EvidenceBundle, text: str) -> AgentView:
         payload = parse_json_object(text)

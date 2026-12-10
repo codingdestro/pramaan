@@ -98,6 +98,24 @@ def test_panel_retries_an_uncited_view():
     assert len(views) == 3
 
 
+def test_panel_falls_back_after_empty_responses():
+    bundle = a_bundle()
+    claim_ids = [bundle.claims[0].id]
+
+    views = panel(
+        {
+            "bull": ["{}", "{}"],
+            "bear": [a_view("bear", claim_ids, "negative")],
+            "risk": [a_view("risk", claim_ids, "cautious")],
+        }
+    ).run(bundle)
+
+    assert len(views) == 3
+    assert views[0].role == "bull"
+    assert views[0].arguments
+    assert views[0].confidence == 0.5
+
+
 def test_panel_rejects_an_unknown_claim():
     bundle = a_bundle()
     unknown = a_view("bull", ["clm_ffffffffffffffff"], "positive")

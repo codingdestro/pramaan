@@ -42,7 +42,7 @@ def a_verdict() -> VerdictView:
                 title="Outlook",
                 sentences=(
                     SentenceView(
-                        text="62% chance that DEMO.NS beats NIFTY 50.",
+                        text="62.0% chance that DEMO.NS beats NIFTY 50.",
                         kind="claim",
                         claim_ids=(CLAIM_ID,),
                     ),
@@ -52,11 +52,16 @@ def a_verdict() -> VerdictView:
         disclosures=(DISCLOSURE,),
         grade=9.0,
         policy_passed=True,
+        run_id=DONE_ID,
+        as_of=NOW,
+        tier="exchange_filing",
+        cost_usd=0.001,
     )
 
 
 class FakeService:
     def __init__(self) -> None:
+        self.last_request: RunRequest | None = None
         self._runs = {
             RUN_ID: RunStatus(id=RUN_ID, symbol="DEMO.NS", as_of=NOW, status="queued"),
             CHILD_ID: RunStatus(
@@ -96,7 +101,15 @@ class FakeService:
         }
 
     def start(self, request: RunRequest) -> RunStatus:
-        return self._runs[RUN_ID].model_copy(update={"symbol": request.symbol})
+        self.last_request = request
+        return self._runs[RUN_ID].model_copy(
+            update={
+                "symbol": request.symbol,
+                "provider_mode": request.provider_mode,
+                "sources": ("filings",),
+                "url": request.url,
+            }
+        )
 
     def get(self, run_id: str) -> RunStatus | None:
         return self._runs.get(run_id)

@@ -6,19 +6,36 @@
     <title>{% block title %}pramaan{% endblock %}</title>
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/htmx.min.js" defer></script>
+    <script src="/static/app.js" defer></script>
   </head>
   <body>
-    <header>
-      <nav>
-        <a href="/">Verdict</a>
-        <a href="/console">Console</a>
-        <a href="/cost">Cost</a>
-        <a href="/risk">Risk</a>
-      </nav>
-      <span class="muted">Evidence-first research desk · paper only</span>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">pramaan</a>
+        <nav class="primary-nav" aria-label="Primary">
+          <a href="/" {% if active_page == "verdict" %}aria-current="page"{% endif %}>Verdict</a>
+          <a href="/console" {% if active_page == "console" %}aria-current="page"{% endif %}>Console</a>
+          <a href="/cost" {% if active_page == "cost" %}aria-current="page"{% endif %}>Cost</a>
+          <a href="/risk" {% if active_page == "risk" %}aria-current="page"{% endif %}>Risk</a>
+        </nav>
+        <p class="tagline">Evidence-first research desk. Paper only.</p>
+      </div>
     </header>
-    <main>
+    <div id="global-error" class="alert error" role="alert" hidden></div>
+    <main id="main" tabindex="-1">
       {% block content %}{% endblock %}
     </main>
+    <footer class="site-footer">
+      <p>Paper trading only. Research and education, not investment advice.</p>
+      <p><a href="/console">Start a run</a> · <a href="/cost">Cost</a> · <a href="/risk">Risk</a></p>
+    </footer>
+    <dialog id="evidence-dialog" class="evidence-dialog" aria-labelledby="evidence-title">
+      <div class="dialog-header">
+        <h2 id="evidence-title">Evidence</h2>
+        <button type="button" class="button secondary" data-close-dialog>Close</button>
+      </div>
+      <div id="evidence-body"></div>
+    </dialog>
   </body>
 </html>

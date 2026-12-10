@@ -24,7 +24,7 @@ def build_verdict(
 ) -> Verdict:
     outlook = SupportedSentence(
         text=(
-            f"{forecast.probability:.0%} chance that {symbol} beats NIFTY 50 "
+            f"{forecast.probability:.1%} chance that {symbol} beats NIFTY 50 "
             f"by {forecast.horizon_end.isoformat()}."
         ),
         kind="claim",
