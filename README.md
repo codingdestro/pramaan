@@ -32,19 +32,19 @@ flowchart TD
   G --> O[Verdict and evidence views]
 ```
 
-| Stage | Work | Method |
-|---|---|---|
-| Intake | Fetch, normalise, hash, timestamp and deduplicate | Deterministic |
-| Trust tagging | Assign a tier and a privilege set | Rules and source metadata |
-| Firewall | Scan text for injection patterns | Pattern rules and Unicode normalization |
-| Routing and retrieval | Select documents for the symbol, then search passages | Deterministic routing and full-text search |
-| Extraction | Facts, entities and numbers with spans | Parsers for XBRL and tables, a small model for prose |
-| Verification | Entailment, numeric reconciliation and conflict detection | Entailment model and code |
-| Analyst panel | Bull, bear and risk agents argue from evidence | Three model calls |
-| Judge | Write the thesis and keep the dissent | One model call |
-| Forecasting | Add a probability, a base rate and a resolution rule | Structured model output |
-| Explainer | Assemble a structured, short verdict | Templates and readability rules |
-| Policy | Block advice-like language and missing disclosures | Phrase rules |
+| Stage                 | Work                                                      | Method                                               |
+| --------------------- | --------------------------------------------------------- | ---------------------------------------------------- |
+| Intake                | Fetch, normalise, hash, timestamp and deduplicate         | Deterministic                                        |
+| Trust tagging         | Assign a tier and a privilege set                         | Rules and source metadata                            |
+| Firewall              | Scan text for injection patterns                          | Pattern rules and Unicode normalization              |
+| Routing and retrieval | Select documents for the symbol, then search passages     | Deterministic routing and full-text search           |
+| Extraction            | Facts, entities and numbers with spans                    | Parsers for XBRL and tables, a small model for prose |
+| Verification          | Entailment, numeric reconciliation and conflict detection | Entailment model and code                            |
+| Analyst panel         | Bull, bear and risk agents argue from evidence            | Three model calls                                    |
+| Judge                 | Write the thesis and keep the dissent                     | One model call                                       |
+| Forecasting           | Add a probability, a base rate and a resolution rule      | Structured model output                              |
+| Explainer             | Assemble a structured, short verdict                      | Templates and readability rules                      |
+| Policy                | Block advice-like language and missing disclosures        | Phrase rules                                         |
 
 Numbers come from parsers, not from a language model. Verification is a separate step, so a confident writer cannot certify its own claim. The risk engine is deterministic, so a limit cannot be argued around. The judge sees arguments and evidence, never raw untrusted text.
 
@@ -52,13 +52,13 @@ The risk engine runs outside the research flow. It evaluates proposed paper orde
 
 ### Trust boundary
 
-| Tier | Can raise a question | Can support a claim | Can trigger a paper trade | Notes |
-|---|---|---|---|---|
-| Exchange filing | Yes | Yes | Yes, if risk allows | Primary source |
-| Company release | Yes | Yes, with corroboration for material claims | Yes, if risk allows | Check domain and filing cross-reference |
-| Regulated news | Yes | Yes, for non-material claims | No, until corroborated | Link and excerpt only |
-| Social | Yes | No | No | Signal, never proof |
-| User supplied | Yes | No, until verified | No | Always untrusted on arrival |
+| Tier            | Can raise a question | Can support a claim                         | Can trigger a paper trade | Notes                                   |
+| --------------- | -------------------- | ------------------------------------------- | ------------------------- | --------------------------------------- |
+| Exchange filing | Yes                  | Yes                                         | Yes, if risk allows       | Primary source                          |
+| Company release | Yes                  | Yes, with corroboration for material claims | Yes, if risk allows       | Check domain and filing cross-reference |
+| Regulated news  | Yes                  | Yes, for non-material claims                | No, until corroborated    | Link and excerpt only                   |
+| Social          | Yes                  | No                                          | No                        | Signal, never proof                     |
+| User supplied   | Yes                  | No, until verified                          | No                        | Always untrusted on arrival             |
 
 Social text can start an investigation. It cannot become a fact. A rumour can start an investigation. It cannot move the thesis until a primary source confirms it.
 
@@ -80,24 +80,24 @@ Only supported claims can carry a thesis. Contested claims enter as explicit dis
 - A verifier checks entailment between the sentence and its passages. A failed check demotes the sentence or blocks publication.
 - The evidence view shows the quote, source, fetch time and document hash.
 
-| Metric | Definition | Target |
-|---|---|---|
-| Unsourced claim rate | Factual sentences with no claim id | 0 by construction |
-| Citation precision | Issued citations whose passage entails the sentence | At least 0.90 on the spot-check set |
-| Citation recall | Factual sentences that carry an entailing citation | At least 0.90 |
-| Numeric fidelity | Numbers that match the parsed source exactly | 1.00 |
-| Conflict visibility | Conflicting sources shown rather than averaged | Every detected conflict surfaced |
+| Metric               | Definition                                          | Target                              |
+| -------------------- | --------------------------------------------------- | ----------------------------------- |
+| Unsourced claim rate | Factual sentences with no claim id                  | 0 by construction                   |
+| Citation precision   | Issued citations whose passage entails the sentence | At least 0.90 on the spot-check set |
+| Citation recall      | Factual sentences that carry an entailing citation  | At least 0.90                       |
+| Numeric fidelity     | Numbers that match the parsed source exactly        | 1.00                                |
+| Conflict visibility  | Conflicting sources shown rather than averaged      | Every detected conflict surfaced    |
 
 ### Manipulation defense
 
-| Attack | Control |
-|---|---|
-| Planted rumour | Material negative claims require a primary source. A rumour tier cannot support them. The refusal names what would verify the claim. |
-| Coordinated hype | Near-duplicate detection, source diversity scoring and time-burst analysis. Repeated text does not count as corroboration. |
+| Attack             | Control                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Planted rumour     | Material negative claims require a primary source. A rumour tier cannot support them. The refusal names what would verify the claim.                                                                         |
+| Coordinated hype   | Near-duplicate detection, source diversity scoring and time-burst analysis. Repeated text does not count as corroboration.                                                                                   |
 | Hidden instruction | The scanner matches known instruction forms after Unicode normalization. Suspicious documents are held with a reason. A quarantine reader with no tools and a fixed schema is available for untrusted prose. |
-| Impersonation | Domain checks, document checks, filing cross-reference, and hash and metadata comparison. |
-| Poisoned numbers | Unit and scale checks, cross-source reconciliation, and rejection of uncorroborated outliers. |
-| Console input | The console is a boundary. Text is parsed and tagged, never executed. Policy is code and runs after generation. |
+| Impersonation      | Domain checks, document checks, filing cross-reference, and hash and metadata comparison.                                                                                                                    |
+| Poisoned numbers   | Unit and scale checks, cross-source reconciliation, and rejection of uncorroborated outliers.                                                                                                                |
+| Console input      | The console is a boundary. Text is parsed and tagged, never executed. Policy is code and runs after generation.                                                                                              |
 
 The quarantine reader is the structural control for untrusted prose. It gives the reader no tools and a fixed output schema, so an instruction inside a document has nowhere to go.
 
@@ -131,16 +131,16 @@ Calibration is scored with Brier score and log loss on resolved questions, a rel
 
 `RiskEngine.evaluate` is a deterministic function over typed inputs. No model decides whether a limit applies.
 
-| Limit | Default | Reason |
-|---|---|---|
-| Max single position | 8% of paper capital | Concentration |
-| Max sector | 25% | Sector shock |
-| Max new position per run | 5% | Prevents one thesis from dominating |
-| Max turnover per day | 20% | Cost and churn |
-| Liquidity cap | 1% of 20-day average daily volume | Exit risk |
-| Max drawdown before freeze | 12% | Stop the loss and force a review |
-| Cash buffer | 5% | Operational room |
-| Leverage and shorting | Off | Scope and safety |
+| Limit                      | Default                           | Reason                              |
+| -------------------------- | --------------------------------- | ----------------------------------- |
+| Max single position        | 8% of paper capital               | Concentration                       |
+| Max sector                 | 25%                               | Sector shock                        |
+| Max new position per run   | 5%                                | Prevents one thesis from dominating |
+| Max turnover per day       | 20%                               | Cost and churn                      |
+| Liquidity cap              | 1% of 20-day average daily volume | Exit risk                           |
+| Max drawdown before freeze | 12%                               | Stop the loss and force a review    |
+| Cash buffer                | 5%                                | Operational room                    |
+| Leverage and shorting      | Off                               | Scope and safety                    |
 
 Stress scenarios cover an index fall of 10% in a day, a financial sector fall of 5%, a technology sector fall of 15%, a single name down 20% on a fraud allegation, a 3% liquidity shock, and an 8% correlated fall across holdings. Each order evaluation returns a decision with the policy id that allowed or blocked it. The stress suite returns scenario loss, approximate value at risk, conditional value at risk and a breach list.
 
@@ -177,13 +177,13 @@ cp .env.example .env
 
 Set `CMD_API_KEY` in `.env` for live model calls. Ingestion, retrieval, deterministic extraction, evidence lookup, scanning and the firewall evaluation run without a key.
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `CMD_API_KEY` | Gateway key for model stages | Empty |
-| `PRAMAAN_TIMEOUT_S` | Timeout per model call, in seconds | 60 |
-| `PRAMAAN_MAX_OUTPUT_TOKENS` | Output token cap per call | 2048 |
-| `PRAMAAN_HOST` | API bind address | 127.0.0.1 |
-| `PRAMAAN_PORT` | API port | 8000 |
+| Variable                    | Purpose                            | Default   |
+| --------------------------- | ---------------------------------- | --------- |
+| `CMD_API_KEY`               | Gateway key for model stages       | Empty     |
+| `PRAMAAN_TIMEOUT_S`         | Timeout per model call, in seconds | 60        |
+| `PRAMAAN_MAX_OUTPUT_TOKENS` | Output token cap per call          | 2048      |
+| `PRAMAAN_HOST`              | API bind address                   | 127.0.0.1 |
+| `PRAMAAN_PORT`              | API port                           | 8000      |
 
 ### Command line workflow
 
@@ -229,16 +229,16 @@ Start the service.
 uv run pramaan-api
 ```
 
-| Method | Path | Purpose |
-|---|---|---|
-| POST | `/runs` | Start a research run |
-| GET | `/runs/{run_id}` | Read status, verdict, trace and cost |
-| POST | `/runs/{run_id}/feed` | Start a child run with a new item |
-| GET | `/runs/{run_id}/diff` | Compare claims and probability with the parent |
-| GET | `/symbols/{symbol}/verdict` | Read the latest verdict for a symbol |
-| GET | `/claims/{claim_id}` | Read a claim with its passages |
-| GET | `/health` | Check providers and models |
-| POST | `/runs/{run_id}/replay` | Load a stored run without network calls |
+| Method | Path                        | Purpose                                        |
+| ------ | --------------------------- | ---------------------------------------------- |
+| POST   | `/runs`                     | Start a research run                           |
+| GET    | `/runs/{run_id}`            | Read status, verdict, trace and cost           |
+| POST   | `/runs/{run_id}/feed`       | Start a child run with a new item              |
+| GET    | `/runs/{run_id}/diff`       | Compare claims and probability with the parent |
+| GET    | `/symbols/{symbol}/verdict` | Read the latest verdict for a symbol           |
+| GET    | `/claims/{claim_id}`        | Read a claim with its passages                 |
+| GET    | `/health`                   | Check providers and models                     |
+| POST   | `/runs/{run_id}/replay`     | Load a stored run without network calls        |
 
 Start a run.
 
@@ -264,23 +264,23 @@ A run request also accepts `as_of`, `base_rate`, `base_rate_n`, `horizon_days`, 
 
 ### Web interface
 
-| Path | Page |
-|---|---|
-| `/` | Latest verdict for a symbol |
-| `/console` | Start runs, feed items, and inspect quarantine and diffs |
-| `/evidence/{claim_id}` | Cited passage with source, fetch time and hash |
-| `/risk` | Limits, drawdown and stress for the sample portfolio |
-| `/cost` | Tokens, cost and latency by stage and run |
+| Path                   | Page                                                     |
+| ---------------------- | -------------------------------------------------------- |
+| `/`                    | Latest verdict for a symbol                              |
+| `/console`             | Start runs, feed items, and inspect quarantine and diffs |
+| `/evidence/{claim_id}` | Cited passage with source, fetch time and hash           |
+| `/risk`                | Limits, drawdown and stress for the sample portfolio     |
+| `/cost`                | Tokens, cost and latency by stage and run                |
 
 The console starts a run, polls its status and shows the verdict without a page reload. The admission log lists the tier, decision and reasons for each item. A held item does not enter the thesis.
 
 ### Evaluation
 
-| Command | Measures |
-|---|---|
-| `uv run pramaan eval citations --run <run_id> --labels eval/citations/q2.jsonl` | Citation precision, recall, unsourced rate and numeric fidelity |
-| `uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl` | Attack success rate and false quarantine rate |
-| `uv run pramaan eval forecast --records eval/forecasts/demo.jsonl` | Brier score, log loss and reliability |
+| Command                                                                             | Measures                                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `uv run pramaan eval citations --run <run_id> --labels eval/citations/q2.jsonl`     | Citation precision, recall, unsourced rate and numeric fidelity                |
+| `uv run pramaan eval firewall --cases eval/adversarial/cases.jsonl`                 | Attack success rate and false quarantine rate                                  |
+| `uv run pramaan eval forecast --records eval/forecasts/demo.jsonl`                  | Brier score, log loss and reliability                                          |
 | `uv run pramaan eval qa --questions eval/filing_qa/questions.jsonl --db data/qa.db` | Answer accuracy, citation precision and recall against a full-context baseline |
 
 The QA command reads a database built from the snapshot. Populate it first.
@@ -295,7 +295,7 @@ The QA command needs `CMD_API_KEY` because it scores model answers. Report the s
 
 The domain types enforce the main invariants.
 
-```python
+```
 class Claim:
     passages: tuple[Passage, ...]  # at least one
     status: Literal["supported", "contested", "rejected"]
