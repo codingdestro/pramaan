@@ -3,8 +3,7 @@
 import re
 from decimal import Decimal
 
-from langchain_core.language_models import BaseChatModel
-
+from pramaan.agents.base import ChatInvoker
 from pramaan.domain.ids import passage_id
 from pramaan.domain.models import Claim, Document, Passage
 from pramaan.extraction.base import build_claim, normalize_metric, parse_decimal
@@ -14,7 +13,7 @@ SYMBOL_PATTERN = re.compile(r"[A-Z0-9&.\-]+\.(NS|BO)")
 
 
 class NarrativeExtractor:
-    def __init__(self, model: BaseChatModel) -> None:
+    def __init__(self, model: ChatInvoker) -> None:
         self._model = model
 
     def extract(self, document: Document, passage: Passage, run_id: str) -> tuple[Claim, ...]:

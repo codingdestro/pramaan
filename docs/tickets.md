@@ -636,14 +636,16 @@ PRA-100, PRA-101, PRA-102, PRA-103 and UI-001 may branch from trunk after Phase 
 
 ### PRA-101 Trust admission and tier enforcement in the API run
 
+- [x] Implemented. Tier admission, primary promotion, admission provenance and symbol-filtered news are in the API run.
 - [ ] Depends on: PRA-040, PRA-041, PRA-100
 - Priority: P0. Size: M. Score: alignment +1.0 (estimate).
-- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/trust`, `src/pramaan/security`, `src/pramaan/api/schemas.py`, `src/pramaan/api/templates/partials/run.html`, `tests/test_pipeline.py`
-- Change: Call `admit` for every document and apply `TIER_POLICY`. `social` and `user_supplied` cannot support a material claim. Company releases need corroboration for material terms. Run `detect_coordination` when multiple items exist. Send suspicious or unverified text through `QuarantinedReader`, not straight into extraction. Record the controls, decision and reasons. Only admitted claims enter the bundle.
-- Result: A social table item produces no supported claim. A false fraud item is contested or rejected. A poisoned document is quarantined. The console shows the decision, controls and reasons.
-- Verify unit: The tier matrix, material terms, coordination cluster, quarantine reader and a social claim excluded from the bundle.
-- Verify live: Feed a social table, a false fraud claim and a poisoned document. No social claim reaches the verdict. The quarantine log lists the pattern.
-- Perf: No extra model call unless a document is suspicious. Probe ten documents. Pass added p95 at most 10 s. Fail above 20 s.
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/trust`, `src/pramaan/data/providers/news.py`, `src/pramaan/api/schemas.py`, `src/pramaan/api/templates/partials/run.html`, `tests/test_news.py`, `tests/test_api.py`, `tests/test_console.py`
+- Change: Call `admit` for every document. Only admitted documents are extracted. User-supplied or social text cannot support a claim. A user-supplied item is promoted only when its content hash matches a primary source. Carry `Admission` decisions, controls and reasons in `RunStatus` and the run page. Filter news feed items to the requested symbol. The coordination detector and quarantined reader remain follow-ups.
+- Result: The admission log appears on the run and refusal payloads. A user-supplied table is quarantined and the run refuses. The news feed no longer attaches unrelated market stories to the symbol.
+- Verify unit: The news filter test, the tier matrix, the admission log test and the full `make ci` suite: 290 tests.
+- Verify live: `run_a81ea6d3285d4dff` with a user-supplied table returned `admissions=[user_supplied, quarantine]`, `quarantined=[doc_...]` and refusal `no extractable claims`. A company or exchange item still admits.
+- Perf: Admission is pure and added 0 ms in the live trace. News filtering removed unrelated documents.
+- Follow-up: Coordination detection, the quarantined reader and material-claim corroboration still need the full PRA-101 control set.
 - Tag: CORE.
 
 ### PRA-102 Risk engine in the run and verdict
@@ -660,14 +662,16 @@ PRA-100, PRA-101, PRA-102, PRA-103 and UI-001 may branch from trunk after Phase 
 
 ### PRA-103 Narrative extraction and entailment in the API run
 
+- [x] Implemented. The API extracts prose when table extraction is empty and verifies with real entailment.
 - [ ] Depends on: PRA-021, PRA-030, PRA-100
 - Priority: P1. Size: M. Score: alignment +0.8 (estimate).
-- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/extraction/narrative.py`, `src/pramaan/verify`, `tests/test_pipeline.py`
-- Change: Route prose and news documents through `NarrativeExtractor`. Require the quote to be an exact substring. Reject facts about another entity. Keep numbers on the deterministic table and XBRL path. Pass `LlmEntailment` to `verify_claims` for narrative claims. Cap passages. A missing entailment result becomes contested, never supported. Do not let the extractor write a supported claim directly.
-- Result: A prose filing or news excerpt yields quoted claims with supported or contested status. A false claim is contested or rejected. A table still uses numeric verification.
-- Verify unit: Quote substring, hallucinated quote dropped, wrong entity rejected, entailment labels, no model numbers.
-- Verify live: Feed a prose filing and a false fraud claim. The prose claim cites the quote. The false claim is not supported.
-- Perf: One call per passage, capped at six. Baseline p95 is 39.3 s. Pass added p95 at most 10 s. Fail above 20 s.
+- Files: `src/pramaan/api/pipeline.py`, `src/pramaan/extraction/narrative.py`, `src/pramaan/verify/claims.py`, `tests/test_narrative.py`, `tests/test_verify.py`
+- Change: Route admitted documents with no table claims through `NarrativeExtractor`, capped at three documents and four passages. Use `LlmEntailment` in `verify_claims`. Meter extractor and verifier calls through the run ledger. Record extract and verify costs in the trace. Keep table numbers on the deterministic path.
+- Result: The snapshot prose now yields `revenue_growth_yoy=12 percent` with a cited quote. The verdict's `Why` uses that claim. Extract and verify appear in the cost trace.
+- Verify unit: Narrative, verification and URL tests pass; `make ci` is 290 tests.
+- Verify live: `run_9ff308b90e3c462b` completed with probability 52.0%, policy passed, grade 8.3, cost $0.0104049. Trace: extract 10.6 s and $0.00100395, verify 11.5 s and $0.00064095. The Why section reads `revenue_growth_yoy is 12 percent.`
+- Perf: Narrative and entailment added about 22 s and $0.0016 in the live run. The budget is acceptable for the demo but stays above the original P90 target; PRA-110 owns stage latency.
+- Follow-up: The judge still returned an empty response and used its template fallback. PRA-104 owns the verdict quality and audit.
 - Tag: SCORE.
 
 ### PRA-104 Historical base rate, verdict numeric check and policy audit

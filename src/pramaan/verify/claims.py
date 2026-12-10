@@ -6,9 +6,9 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Literal, Protocol
 
-from langchain_core.language_models import BaseChatModel
 from pydantic import Field
 
+from pramaan.agents.base import ChatInvoker
 from pramaan.domain.models import Claim, ClaimStatus, Contract, Verification
 from pramaan.util.json import parse_json_object
 
@@ -33,7 +33,7 @@ class Entailment(Protocol):
 
 
 class LlmEntailment:
-    def __init__(self, model: BaseChatModel) -> None:
+    def __init__(self, model: ChatInvoker) -> None:
         self._model = model
 
     def check(self, premise: str, hypothesis: str) -> EntailmentResult:

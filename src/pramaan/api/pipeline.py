@@ -60,16 +60,19 @@ from pramaan.domain.models import (
 )
 from pramaan.explain import build_verdict, flesch_kincaid_grade, verdict_text
 from pramaan.extraction import extract_claims
+from pramaan.extraction.narrative import NarrativeExtractor
 from pramaan.forecast.forecast import build_forecaster
+from pramaan.llm.client import build_chat_model
 from pramaan.llm.prices import PriceBook
 from pramaan.llm.registry import MODELS
+from pramaan.observability.metered import MeteredChatModel
 from pramaan.observability.usage import UsageLedger
 from pramaan.policy import check_verdict, enforce_verdict
 from pramaan.replay import ReplayStore
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.security import scan
 from pramaan.trust import admit
-from pramaan.verify import apply_conflicts, verify_claims
+from pramaan.verify import LlmEntailment, apply_conflicts, verify_claims
 
 DISCLOSURE = "Paper trading only. Research and education, not investment advice."
 
@@ -373,6 +376,20 @@ class ResearchService:
             ),
         )
         trace = _Trace()
+        settings = Settings()
+        ledger = UsageLedger(self._prices)
+        extractor_model = MeteredChatModel(
+            build_chat_model("extractor", settings),
+            stage="extract",
+            model_name=(settings.cheap_model if settings.cheap_mode else MODELS["extractor"].model),
+            ledger=ledger,
+        )
+        verifier_model = MeteredChatModel(
+            build_chat_model("verifier", settings),
+            stage="verify",
+            model_name=(settings.cheap_model if settings.cheap_mode else MODELS["verifier"].model),
+            ledger=ledger,
+        )
         summary = IngestService(conn, self._providers(request.provider_mode)).ingest(
             request.symbol, as_of
         )
@@ -441,11 +458,25 @@ class ResearchService:
                 continue
             kept.append(document)
         trace.add("scan")
+        narrative_extractor = NarrativeExtractor(extractor_model)
+        narrative_documents = 0
         for document in kept:
-            for claim in extract_claims(document, run_id):
+            claims = list(extract_claims(document, run_id))
+            if not claims and narrative_documents < 3:
+                for passage in chunk_document(document)[:4]:
+                    claims.extend(narrative_extractor.extract(document, passage, run_id))
+                narrative_documents += 1
+            for claim in claims:
                 upsert_claim(conn, claim, run_id)
         raw = list_claims(conn, run_id)
-        trace.add("extract")
+        extract_usage = ledger.for_stage("extract")
+        trace.add(
+            "extract",
+            cost_usd=extract_usage.cost_usd,
+            input_tokens=extract_usage.input_tokens,
+            output_tokens=extract_usage.output_tokens,
+            cache_read_tokens=extract_usage.cache_read_tokens,
+        )
         if not raw:
             return self._refusal(
                 run_id,
@@ -460,7 +491,9 @@ class ResearchService:
                 provider_errors=summary.errors,
                 admissions=admissions,
             )
-        verified, conflicts = apply_conflicts(verify_claims(raw, as_of.date(), None))
+        verified, conflicts = apply_conflicts(
+            verify_claims(raw, as_of.date(), LlmEntailment(verifier_model))
+        )
         for claim in verified:
             update_claim_verification(conn, claim)
         self._claim_signatures[run_id] = {
@@ -472,7 +505,14 @@ class ResearchService:
             ): claim.id
             for claim in verified
         }
-        trace.add("verify")
+        verify_usage = ledger.for_stage("verify")
+        trace.add(
+            "verify",
+            cost_usd=verify_usage.cost_usd,
+            input_tokens=verify_usage.input_tokens,
+            output_tokens=verify_usage.output_tokens,
+            cache_read_tokens=verify_usage.cache_read_tokens,
+        )
         supported = [claim for claim in verified if claim.status in ("supported", "contested")]
         if not supported:
             return self._refusal(
@@ -489,7 +529,6 @@ class ResearchService:
                 admissions=admissions,
             )
         bundle = build_bundle(supported, conflicts, symbol=request.symbol, as_of=as_of)
-        ledger = UsageLedger(self._prices)
         views = build_analyst_panel(ledger).run(bundle)
         panel_usage = ledger.for_stages(("bull", "bear", "risk"))
         trace.add(
