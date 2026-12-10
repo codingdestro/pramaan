@@ -7,6 +7,7 @@ from pydantic import Field, HttpUrl
 
 from pramaan.data.providers.base import ProviderHealth
 from pramaan.domain.models import (
+    Admission,
     ClaimId,
     ClaimStatus,
     Contract,
@@ -86,6 +87,7 @@ class RunStatus(Contract):
     sources: tuple[str, ...] = ()
     stale: bool = False
     provider_errors: tuple[str, ...] = ()
+    admissions: tuple[Admission, ...] = ()
     url: HttpUrl | None = None
 
 

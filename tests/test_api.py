@@ -17,7 +17,7 @@ from pramaan.api.schemas import (
     VerdictView,
 )
 from pramaan.data.providers.base import ProviderHealth
-from pramaan.domain.models import TraceEvent
+from pramaan.domain.models import Admission, TraceEvent
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
 RUN_ID = "run_0123456789abcdef"
@@ -89,6 +89,15 @@ class FakeService:
                     ),
                 ),
                 cost_usd=0.001,
+                admissions=(
+                    Admission(
+                        item_id=DOC_ID,
+                        tier="exchange_filing",
+                        decision="admit",
+                        controls=("primary_source",),
+                        reasons=("exchange_filing admitted",),
+                    ),
+                ),
             ),
             QUARANTINE_ID: RunStatus(
                 id=QUARANTINE_ID,

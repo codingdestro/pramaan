@@ -55,6 +55,20 @@
         <ul>{% for error in run.provider_errors %}<li>{{ error }}</li>{% endfor %}</ul>
       </div>
     {% endif %}
+    {% if run.admissions %}
+      <details class="small">
+        <summary>Admission log</summary>
+        <ul>
+          {% for admission in run.admissions %}
+            <li>
+              {{ admission.tier }} · {{ admission.decision }}
+              {% if admission.controls %}· {{ admission.controls|join(", ") }}{% endif %}
+              · {{ admission.reasons|join("; ") }}
+            </li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
   </div>
 
   {% if running %}

@@ -48,7 +48,9 @@ from pramaan.db.repo import (
 )
 from pramaan.domain.ids import document_id, new_run_id
 from pramaan.domain.models import (
+    Admission,
     Document,
+    RawItem,
     Refusal,
     RunContext,
     Symbol,
@@ -66,6 +68,7 @@ from pramaan.policy import check_verdict, enforce_verdict
 from pramaan.replay import ReplayStore
 from pramaan.retrieval.chunk import chunk_document
 from pramaan.security import scan
+from pramaan.trust import admit
 from pramaan.verify import apply_conflicts, verify_claims
 
 DISCLOSURE = "Paper trading only. Research and education, not investment advice."
@@ -407,10 +410,30 @@ class ResearchService:
             documents.append(url_document)
             sources.append("url")
             trace.add("url")
+        raw_items = tuple(
+            RawItem.from_text(
+                item_id=document.id,
+                tier=document.tier,
+                source=document.source,
+                text=document.text,
+                fetched_at=document.fetched_at,
+                url=document.url,
+            )
+            for document in documents
+        )
+        admissions = tuple(admit(item, primary_items=raw_items) for item in raw_items)
+        admission_by_id = {admission.item_id: admission for admission in admissions}
+        trace.add("admit")
         kept: list[Document] = []
         quarantined: list[str] = []
         suspicious: list[str] = []
         for document in documents:
+            admission = admission_by_id[document.id]
+            if admission.decision != "admit":
+                quarantined.append(document.id)
+                continue
+            if admission.tier != document.tier:
+                document = document.model_copy(update={"tier": admission.tier})
             check = scan(document.text)
             if check.suspicious:
                 quarantined.append(document.id)
@@ -435,6 +458,7 @@ class ResearchService:
                 sources=tuple(sources),
                 stale=summary.stale,
                 provider_errors=summary.errors,
+                admissions=admissions,
             )
         verified, conflicts = apply_conflicts(verify_claims(raw, as_of.date(), None))
         for claim in verified:
@@ -462,6 +486,7 @@ class ResearchService:
                 sources=tuple(sources),
                 stale=summary.stale,
                 provider_errors=summary.errors,
+                admissions=admissions,
             )
         bundle = build_bundle(supported, conflicts, symbol=request.symbol, as_of=as_of)
         ledger = UsageLedger(self._prices)
@@ -515,6 +540,7 @@ class ResearchService:
                 sources=tuple(sources),
                 stale=summary.stale,
                 provider_errors=summary.errors,
+                admissions=admissions,
                 url=request.url,
             )
         verdict = build_verdict(symbol=request.symbol, forecast=result, thesis=thesis)
@@ -542,6 +568,7 @@ class ResearchService:
             sources=tuple(sources),
             stale=summary.stale,
             provider_errors=summary.errors,
+            admissions=admissions,
             url=request.url,
         )
 
@@ -589,6 +616,7 @@ class ResearchService:
         sources: tuple[str, ...],
         stale: bool,
         provider_errors: tuple[str, ...],
+        admissions: tuple[Admission, ...],
     ) -> RunStatus:
         return RunStatus(
             id=run_id,
@@ -599,7 +627,7 @@ class ResearchService:
                 symbol=request.symbol,
                 reason=reason,
                 missing=("supported filings",),
-                admissions=(),
+                admissions=admissions,
                 disclosures=(DISCLOSURE,),
             ),
             trace=tuple(trace.events),
@@ -609,6 +637,7 @@ class ResearchService:
             sources=sources,
             stale=stale,
             provider_errors=provider_errors,
+            admissions=admissions,
             url=request.url,
         )
 

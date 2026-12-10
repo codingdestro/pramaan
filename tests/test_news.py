@@ -22,6 +22,26 @@ def test_fetch_keeps_only_past_items_and_strips_html():
     assert "revenue growth of 12 percent" in document.text
 
 
+def test_fetch_filters_items_to_the_requested_symbol():
+    feed = """<?xml version="1.0"?>
+    <rss><channel>
+      <item><title>Reliance Industries wins a new order</title>
+        <link>https://example.test/news/reliance</link>
+        <pubDate>Mon, 08 Dec 2026 09:00:00 GMT</pubDate>
+        <description>Reliance said the order was large.</description></item>
+      <item><title>Unrelated bank raises rates</title>
+        <link>https://example.test/news/bank</link>
+        <pubDate>Mon, 08 Dec 2026 09:00:00 GMT</pubDate>
+        <description>A different company.</description></item>
+    </channel></rss>"""
+    provider = NewsRssProvider(["https://feed.test"], fetcher=lambda url: feed)
+
+    result = provider.fetch("RELIANCE.NS", NOW)
+
+    assert len(result.documents) == 1
+    assert "Reliance" in result.documents[0].title
+
+
 def test_duplicate_items_across_feeds_are_deduped():
     provider = NewsRssProvider(
         ["https://feed.one", "https://feed.two"], fetcher=lambda url: FIXTURE

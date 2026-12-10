@@ -78,6 +78,8 @@ def test_console_done_run_renders_the_verdict():
     assert "Policy passed" in response.text
     assert "50% from" in response.text
     assert "10 resolved questions" in response.text
+    assert "Admission log" in response.text
+    assert "exchange_filing admitted" in response.text
     assert DONE_ID in response.text
 
 

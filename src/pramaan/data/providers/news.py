@@ -24,6 +24,15 @@ def _clean(value: str) -> str:
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", value)).split())
 
 
+def _normalise(value: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", value.lower()).split())
+
+
+def _matches_symbol(text: str, symbol: Symbol) -> bool:
+    base = _normalise(symbol.split(".")[0])
+    return not base or base in _normalise(text)
+
+
 def _parse_feed(xml: str, symbol: Symbol, fetched_at: datetime) -> list[Document]:
     root = ElementTree.fromstring(xml)
     documents: list[Document] = []
@@ -93,7 +102,12 @@ class NewsRssProvider:
                 errors.append(f"{feed}: {exc}")
                 continue
             try:
-                documents.extend(_parse_feed(xml, symbol, fetched_at))
+                parsed = _parse_feed(xml, symbol, fetched_at)
+                documents.extend(
+                    document
+                    for document in parsed
+                    if _matches_symbol(f"{document.title} {document.text}", symbol)
+                )
             except Exception as exc:
                 errors.append(f"{feed}: {exc}")
         return documents, errors
