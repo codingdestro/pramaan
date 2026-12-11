@@ -58,3 +58,6 @@ mypy_path = "src"
 [[tool.mypy.overrides]]
 module = ["yfinance", "yfinance.*"]
 ignore_missing_imports = true
+
+[tool.vercel]
+entrypoint = "src.pramaan.api.app:app"
