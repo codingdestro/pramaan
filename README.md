@@ -272,7 +272,7 @@ A run request also accepts `as_of`, `base_rate`, `base_rate_n`, `horizon_days`, 
 | `/risk`                | Limits, drawdown and stress for the sample portfolio     |
 | `/cost`                | Tokens, cost and latency by stage and run                |
 
-The console starts a run, polls its status and shows the verdict without a page reload. The admission log lists the tier, decision and reasons for each item. A held item does not enter the thesis.
+The console starts a run, polls its status and shows the verdict without a page reload. The admission log lists the tier, decision and reasons for each item. A held item does not enter the thesis. The console offers a named NSE universe. Real symbols fetch live NSE, yfinance and news data. `DEMO.NS` and `SAMPLE.NS` use the stored snapshot.
 
 ### Evaluation
 

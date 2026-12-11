@@ -5,13 +5,17 @@ from test_api import (
     CHILD_ID,
     CLAIM_ID,
     DONE_ID,
+    NOW,
     QUARANTINE_ID,
     RUN_ID,
     FakeService,
+    a_rich_verdict,
     a_verdict,
 )
 
 from pramaan.api.app import create_app
+from pramaan.api.ui import _stage_rows
+from pramaan.domain.models import TraceEvent
 
 
 def client(service: FakeService | None = None) -> TestClient:
@@ -31,6 +35,11 @@ class ProbabilityService(FakeService):
 class EmptyService(FakeService):
     def runs(self):
         return ()
+
+
+class RichService(FakeService):
+    def latest_verdict(self, symbol: str):
+        return a_rich_verdict() if symbol == "DEMO.NS" else None
 
 
 def test_console_page_has_the_form_and_defaults():
@@ -310,3 +319,132 @@ def test_skip_link_and_evidence_dialog_are_present():
     assert 'id="evidence-dialog"' in response.text
     assert 'aria-labelledby="evidence-title"' in response.text
     assert "data-close-dialog" in response.text
+
+
+def test_home_renders_the_evidence_flow_and_verdict_panel():
+    response = client().get("/")
+
+    assert response.status_code == 200
+    for text in (
+        "Evidence Flow",
+        "Source",
+        "Gatekeeper",
+        "Debate",
+        "Impact",
+        "Chance to beat NIFTY 50",
+        "In plain words",
+        "Outlook",
+        "How pramaan works",
+    ):
+        assert text in response.text
+    assert 'role="meter"' in response.text
+    assert "data-read-aloud" in response.text
+    assert 'class="flow-node' in response.text
+    assert ">clm_" not in response.text
+
+
+def test_home_renders_the_thesis_and_analyst_panel_when_present():
+    response = client(RichService()).get("/")
+
+    assert response.status_code == 200
+    assert "Judge's thesis" in response.text
+    assert "Drivers" in response.text
+    assert "Dissent" in response.text
+    assert "What would change this view" in response.text
+    assert "Bull" in response.text
+    assert "Bear" in response.text
+    assert "Raises forecast" in response.text
+    assert "Lowers forecast" in response.text
+
+
+def test_console_run_shows_the_pipeline_progress():
+    response = client().get(f"/console/run/{DONE_ID}")
+
+    assert response.status_code == 200
+    for label in (
+        "Intake",
+        "Gatekeeper",
+        "Firewall",
+        "Extracting claims",
+        "Verifying",
+        "Debating",
+        "Judging",
+        "Forecasting",
+    ):
+        assert label in response.text
+    assert "Policy passed" in response.text
+
+
+def test_cost_and_risk_have_summary_tiles_and_exposure_bars():
+    cost = client().get("/cost")
+    risk = client().get("/risk")
+
+    assert "Completed runs" in cost.text
+    assert "Total tokens" in cost.text
+    assert "Estimated cost" in cost.text
+    assert "Breaches" in risk.text
+    assert 'class="exposure-bar' in risk.text
+
+
+def test_shell_loads_no_external_assets():
+    for path in ("/", "/console", "/cost", "/risk"):
+        text = client().get(path).text
+        assert "fonts.googleapis" not in text
+        assert "fonts.gstatic" not in text
+        assert "unpkg.com" not in text
+        assert "cdn.jsdelivr.net" not in text
+
+
+def test_home_uses_one_stacked_column():
+    response = client().get("/")
+
+    assert 'class="stack"' in response.text
+    assert 'class="layout"' not in response.text
+    assert 'class="verdict-panel' not in response.text
+
+
+def test_how_it_works_link_can_open_the_details():
+    response = client().get("/")
+
+    assert "data-open-details" in response.text
+    assert 'id="how-it-works"' in response.text
+
+
+def test_run_result_has_a_focus_target():
+    response = client().get(f"/console/run/{DONE_ID}")
+
+    assert "data-focus-verdict" in response.text
+
+
+def test_flow_nodes_do_not_render_an_empty_grid_cell():
+    response = client().get("/")
+
+    assert 'class="flow-node' in response.text
+    assert 'class="node-bar"' not in response.text
+
+
+def test_stage_rows_marks_the_next_stage_running():
+    trace = (TraceEvent(seq=0, stage="ingest", at=NOW, duration_ms=1, cost_usd=0.0),)
+
+    rows = _stage_rows(trace, "running")
+    states = {row.label: row.state for row in rows}
+
+    assert states["Intake"] == "done"
+    assert states["Gatekeeper"] == "running"
+    assert states["Verifying"] == "pending"
+
+
+def test_console_offers_real_stocks_and_live_mode():
+    response = client().get("/console")
+
+    assert 'value="RELIANCE.NS"' in response.text
+    assert "SBI" in response.text
+    assert "provider_mode=live" in response.text
+    assert "provider_mode=snapshot" in response.text
+
+
+def test_console_prefills_a_real_symbol_and_live_mode():
+    response = client().get("/console?symbol=SBIN.NS&provider_mode=live")
+
+    assert 'value="SBIN.NS"' in response.text
+    assert re.search(r'value="live"\s+selected', response.text)

@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Evidence · pramaan{% endblock %}
 {% block content %}
-  <h1>Evidence</h1>
+  <div class="page-head">
+    <div class="prose">
+      <h1>Evidence</h1>
+      <p class="lead">The passage behind a claim, with its source, page, offsets and content hash.</p>
+    </div>
+  </div>
   {% include "partials/evidence.html" %}
   <p><a href="/console">Back to the console</a></p>
 {% endblock %}

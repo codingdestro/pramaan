@@ -1,0 +1,177 @@
+{% from "partials/macros.html" import cite %}
+{% set ns = namespace(outlook=none, risks=none, other=[]) %}
+{% for section in verdict.sections %}
+  {% if section.title == "Outlook" %}
+    {% set ns.outlook = section %}
+  {% elif section.title == "Risks" %}
+    {% set ns.risks = section %}
+  {% elif section.title in ("Why", "Dissent", "What would change our mind") and verdict.thesis %}
+    {# These sections are shown in the thesis card. #}
+  {% else %}
+    {% set _ = ns.other.append(section) %}
+  {% endif %}
+{% endfor %}
+
+<section class="card explain" aria-labelledby="plain-title">
+  <div class="card-head">
+    <h2 id="plain-title" data-focus-verdict tabindex="-1">In plain words</h2>
+    <button
+      type="button"
+      class="ghost"
+      data-read-aloud
+      data-read-target="#plain-text"
+      aria-pressed="false"
+      hidden
+    >Listen</button>
+  </div>
+  <h3 class="h4">Outlook</h3>
+  <p id="plain-text" class="lead">
+    {% if ns.outlook %}
+      {% for sentence in ns.outlook.sentences %}{{ sentence.text }} {% endfor %}
+    {% else %}
+      {{ verdict.probability|pct }} chance that {{ verdict.symbol }} beats NIFTY 50 by {{ verdict.horizon_end }}.
+    {% endif %}
+  </p>
+  {% if ns.outlook %}
+    <p class="cites">
+      {% for sentence in ns.outlook.sentences %}
+        {% for cid in sentence.claim_ids %} {{ cite(cid, sentence.text) }}{% endfor %}
+      {% endfor %}
+    </p>
+  {% endif %}
+</section>
+
+{% if verdict.thesis %}
+  <details class="card fold">
+    <summary><h2 id="thesis-title">Judge's thesis</h2></summary>
+    <p>{{ verdict.thesis.statement }}</p>
+    {% if verdict.thesis.drivers %}
+      <h3 class="h4">Drivers</h3>
+      <ul class="claims">
+        {% for argument in verdict.thesis.drivers %}
+          <li class="claim">
+            {{ argument.text }}
+            {% for cid in argument.claim_ids %} {{ cite(cid, argument.text) }}{% endfor %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if verdict.thesis.dissent %}
+      <h3 class="h4">Dissent</h3>
+      <ul class="claims">
+        {% for argument in verdict.thesis.dissent %}
+          <li class="claim">
+            {{ argument.text }}
+            {% for cid in argument.claim_ids %} {{ cite(cid, argument.text) }}{% endfor %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if verdict.thesis.what_would_change_mind %}
+      <h3 class="h4">What would change this view</h3>
+      <ul>
+        {% for item in verdict.thesis.what_would_change_mind %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% if verdict.thesis.evidence_gaps %}
+      <h3 class="h4">Evidence gaps</h3>
+      <ul>
+        {% for item in verdict.thesis.evidence_gaps %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </details>
+{% endif %}
+
+{% if verdict.panel %}
+  <details class="card fold">
+    <summary><h2 id="debate-title">Bull, Bear and Risk</h2></summary>
+    <div class="debate">
+      {% for view in verdict.panel %}
+        <section class="card agent {{ view.role }}" aria-labelledby="agent-{{ view.role }}">
+          <h3 id="agent-{{ view.role }}">{{ view.role|capitalize }}</h3>
+          <p class="muted small">{{ view.stance }} · confidence {{ view.confidence|pct(0) }}</p>
+          <ul class="claims">
+            {% for argument in view.arguments %}
+              <li class="claim">
+                {{ argument.text }}
+                {% for cid in argument.claim_ids %} {{ cite(cid, argument.text) }}{% endfor %}
+              </li>
+            {% endfor %}
+          </ul>
+          {% if view.assumptions %}
+            <h4 class="h4">Assumptions</h4>
+            <ul>{% for item in view.assumptions %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if view.open_questions %}
+            <h4 class="h4">Open questions</h4>
+            <ul>{% for item in view.open_questions %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% endif %}
+        </section>
+      {% endfor %}
+    </div>
+  </details>
+{% endif %}
+
+{% if ns.risks %}
+  <details class="card fold">
+    <summary><h2 id="risks-title">Risks</h2></summary>
+    <ul class="claims">
+      {% for sentence in ns.risks.sentences %}
+        <li class="claim">
+          {{ sentence.text }}
+          {% for policy_id in sentence.risk_policy_ids %}
+            <span class="badge">{{ policy_id }}</span>
+          {% endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+  </details>
+{% endif %}
+
+{% for section in ns.other %}
+  <section class="card" aria-labelledby="section-{{ loop.index }}">
+    <h2 id="section-{{ loop.index }}">{{ section.title }}</h2>
+    <ul class="claims">
+      {% for sentence in section.sentences %}
+        <li class="claim">
+          {{ sentence.text }}
+          {% for cid in sentence.claim_ids %} {{ cite(cid, sentence.text) }}{% endfor %}
+          {% for policy_id in sentence.risk_policy_ids %}
+            <span class="badge">{{ policy_id }}</span>
+          {% endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endfor %}
+
+{% if run and (run.admissions or run.quarantined or run.suspicious) %}
+  <details class="card fold kept-out">
+    <summary><h2 id="kept-out-title">Kept out of the analysis</h2></summary>
+    {% if run.quarantined %}
+      <div class="alert error" role="alert">
+        <p><strong>Quarantined {{ run.quarantined|length }} document(s).</strong></p>
+        <p class="small">{{ run.quarantined|join(", ") }}</p>
+      </div>
+    {% endif %}
+    {% if run.suspicious %}
+      <div class="alert warning" role="alert">
+        <p><strong>Injection log.</strong> {{ run.suspicious|join(", ") }}</p>
+      </div>
+    {% endif %}
+    {% if run.admissions %}
+      <details class="small" open>
+        <summary>Admission log</summary>
+        <ul class="admissions">
+          {% for admission in run.admissions %}
+            <li>
+              <b>{{ admission.tier }}</b> · {{ admission.decision }}
+              {% if admission.controls %}· {{ admission.controls|join(", ") }}{% endif %}
+              · {{ admission.reasons|join("; ") }}
+            </li>
+          {% endfor %}
+        </ul>
+      </details>
+    {% endif %}
+  </details>
+{% endif %}

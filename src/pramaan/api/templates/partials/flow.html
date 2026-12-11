@@ -1,0 +1,69 @@
+{% from "partials/macros.html" import cite %}
+<section class="glass panel flow-panel" aria-labelledby="flow-title">
+  <div class="flow-head">
+    <div>
+      <h2 id="flow-title" class="panel-title">Evidence Flow</h2>
+      <p class="muted">How each source reached the forecast. Blocked items stop at the Gatekeeper.</p>
+    </div>
+    <div class="tiles">
+      <div class="tile">
+        <b>Evidence used</b><small>cited claims</small><span class="num">{{ flow.used }}</span>
+      </div>
+      <div class="tile">
+        <b>Blocked</b><small>kept out</small><span class="num{% if flow.blocked %} bad{% endif %}">{{ flow.blocked }}</span>
+      </div>
+      <div class="tile">
+        <b>Run</b><small>this stock</small><span class="num">{{ run.id[:12] if run else "n/a" }}</span>
+      </div>
+    </div>
+  </div>
+  <ol class="flow-grid">
+    {% for column in flow.columns %}
+      <li class="flow-col">
+        <h3 class="col-label">{{ column.title }}</h3>
+        <ul class="flow-nodes">
+          {% for node in column.nodes %}
+            <li class="flow-node {{ node.tone }}">
+              <span class="node-label">{{ node.label }}</span>
+              <span class="node-count">{{ node.count }}</span>
+              {% if node.detail and node.tone in ("bad", "warn", "sand") %}
+                <span class="node-detail">{{ node.detail }}</span>
+              {% endif %}
+              {% if node.ids %}
+                <span class="node-ids">
+                  {% for id in node.ids[:3] %}{{ cite(id, "Claim " ~ loop.index) }}{% endfor %}
+                </span>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </li>
+    {% endfor %}
+  </ol>
+  <details class="flow-table">
+    <summary>Evidence flow as a table</summary>
+    <div class="table-wrap" role="region" tabindex="0" aria-label="Evidence flow as a table">
+      <table>
+        <caption>Evidence flow from source to impact</caption>
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">Source</th>
+            <th scope="col">Gatekeeper</th>
+            <th scope="col">Used by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in flow.rows %}
+            <tr>
+              <td>{{ row.item }}</td>
+              <td>{{ row.source }}</td>
+              <td>{{ row.gate }}</td>
+              <td>{{ row.used_by }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>

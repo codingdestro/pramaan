@@ -1,23 +1,36 @@
 {% extends "base.html" %}
 {% block title %}Cost · pramaan{% endblock %}
 {% block content %}
-  <h1>Cost and latency</h1>
-  {% if n == 0 %}
-    <div class="card">
-      <p class="empty">No completed runs yet. <a href="/console">Start a run in the console.</a></p>
+  <div class="page-head">
+    <div class="prose">
+      <h1>Cost and latency</h1>
+      <p class="lead">Tokens, list-rate cost and stage latency for completed runs. Failed runs are excluded.</p>
     </div>
+  </div>
+
+  {% if n == 0 %}
+    <section class="glass panel">
+      <p class="empty">No completed runs yet. <a href="/console">Start a run in the console.</a></p>
+    </section>
   {% else %}
+    <div class="tiles">
+      <div class="tile">
+        <b>Completed runs</b><small>failed excluded</small><span class="num">{{ n }}</span>
+      </div>
+      <div class="tile">
+        <b>Total tokens</b><small>input plus output</small><span class="num">{{ total_tokens|count }}</span>
+      </div>
+      <div class="tile">
+        <b>Estimated cost</b><small>list rate</small><span class="num">{{ total_cost|money }}</span>
+      </div>
+    </div>
+
     <p class="muted">
-      {{ n }} completed run(s) · {{ total_cost|money }} estimated ·
-      {{ total_tokens|count }} tokens
-    </p>
-    <p class="muted">
-      p50 {{ p50_ms }} ms · p95 {{ p95_ms }} ms · n={{ n }}.
-      Failed runs are excluded.
+      p50 {{ p50_ms }} ms · p95 {{ p95_ms }} ms · n={{ n }}. Failed runs are excluded.
     </p>
 
-    <div class="card">
-      <h2>By stage</h2>
+    <section class="glass panel" aria-labelledby="stage-cost-title">
+      <h2 id="stage-cost-title">By stage</h2>
       <div class="table-wrap" role="region" tabindex="0" aria-label="Cost by stage">
         <table>
           <caption>Cost by stage across completed runs</caption>
@@ -49,10 +62,10 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h2>By run</h2>
+    <section class="glass panel" aria-labelledby="run-cost-title">
+      <h2 id="run-cost-title">By run</h2>
       <div class="table-wrap" role="region" tabindex="0" aria-label="Cost by run">
         <table>
           <caption>Cost by run</caption>
@@ -89,7 +102,7 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   {% endif %}
 
   <p class="muted small">

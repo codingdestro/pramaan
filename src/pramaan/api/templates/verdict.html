@@ -1,89 +1,36 @@
 {% extends "base.html" %}
 {% block title %}{{ symbol }} · pramaan{% endblock %}
 {% block content %}
-  <form class="symbol-search" action="/" method="get" role="search">
-    <div class="field">
-      <label for="symbol-search">Symbol</label>
-      <input id="symbol-search" name="symbol" value="{{ symbol }}" autocomplete="off">
-    </div>
-    <button class="button secondary" type="submit">View verdict</button>
-  </form>
-
   {% if verdict %}
-    <article class="card" aria-labelledby="verdict-title">
-      <h1 id="verdict-title">
-        {{ verdict.symbol }} · {{ "%.1f"|format(verdict.probability * 100) }}%
-      </h1>
-      {% if verdict.replay %}
-        <p><span class="badge">Offline replay</span></p>
+    <div class="stack">
+      <section class="verdict-hero glass-strong" aria-labelledby="verdict-title">
+        {% include "partials/verdict_aside.html" %}
+      </section>
+      {% if diff %}
+        {% include "partials/diff.html" %}
       {% endif %}
-
-      <dl class="meta-grid">
-        <dt>Run</dt>
-          <dd>
-            {% if verdict.run_id %}
-              <a href="/console/runs/{{ verdict.run_id }}">{{ verdict.run_id }}</a>
-            {% else %}
-              n/a
-            {% endif %}
-          </dd>
-        <dt>As of</dt>
-          <dd>{% if verdict.as_of %}{{ verdict.as_of.strftime("%Y-%m-%d %H:%M %Z") }}{% else %}n/a{% endif %}</dd>
-        <dt>Tier</dt><dd>{{ verdict.tier or "n/a" }}</dd>
-        <dt>Horizon</dt><dd>{{ verdict.horizon_end }}</dd>
-        <dt>Base rate</dt>
-          <dd>
-            {% if verdict.base_rate_n > 0 and verdict.base_rate is not none %}
-              {{ "%.0f"|format(verdict.base_rate * 100) }}% from
-              {{ verdict.base_rate_n }} resolved questions
-            {% else %}
-              No base rate supplied
-            {% endif %}
-          </dd>
-        <dt>Cost</dt><dd>{{ verdict.cost_usd|money }} list rate</dd>
-      </dl>
-
-      {% for section in verdict.sections %}
-        <section aria-labelledby="section-{{ loop.index }}">
-          <h2 id="section-{{ loop.index }}">{{ section.title }}</h2>
-          <ul>
-            {% for sentence in section.sentences %}
-              <li>
-                {{ sentence.text }}
-                {% for cid in sentence.claim_ids %}
-                  <a
-                    class="chip"
-                    href="/evidence/{{ cid }}"
-                    hx-get="/evidence/{{ cid }}"
-                    hx-target="#evidence-body"
-                    hx-swap="innerHTML"
-                    data-evidence-trigger
-                    aria-label="Show evidence for {{ sentence.text }}"
-                  >Evidence</a>
-                {% endfor %}
-              </li>
-            {% endfor %}
-          </ul>
-        </section>
-      {% endfor %}
-
-      {% set grade_status = "inside the 8-10 target" if 8 <= verdict.grade <= 10 else ("above target" if verdict.grade > 10 else "below target") %}
-      <p class="muted small">
-        Readability {{ "%.1f"|format(verdict.grade) }}, {{ grade_status }}.
-        {% if verdict.policy_passed %}
-          <span class="badge success">Policy passed</span>
-        {% else %}
-          <span class="badge danger" role="alert">Blocked by policy</span>
-        {% endif %}
-      </p>
-      {% for disclosure in verdict.disclosures %}
-        <p class="muted small">{{ disclosure }}</p>
-      {% endfor %}
-    </article>
-  {% else %}
-    <div class="card">
-      <h1>{{ symbol }}</h1>
-      <p>No verdict yet. <a href="/console">Start a run in the console.</a></p>
+      {% if flow %}
+        {% include "partials/flow.html" %}
+      {% endif %}
+      {% include "partials/verdict_body.html" %}
     </div>
+  {% else %}
+    <section class="hero glass panel">
+      <h1 class="hero-title">Signal in the noise.</h1>
+      <p>
+        Pick a symbol. Pramaan reads the filings, checks every claim against its passage,
+        debates the evidence, and commits to one probability with a resolution rule.
+      </p>
+      <p class="empty">
+        No verdict yet for {{ symbol }}.
+        <a href="/console?symbol={{ symbol }}">Start a run in the console</a>.
+      </p>
+      <a class="button primary" href="/console?symbol={{ symbol }}">Start a run for {{ symbol }}</a>
+      <div class="chips" role="group" aria-label="Quick picks">
+        {% for pick in quick_picks %}
+          <a class="chip" href="/console?symbol={{ pick.symbol }}&provider_mode={{ pick.mode }}">{{ pick.name }}</a>
+        {% endfor %}
+      </div>
+    </section>
   {% endif %}
 {% endblock %}

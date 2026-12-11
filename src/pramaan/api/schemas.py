@@ -8,6 +8,7 @@ from pydantic import Field, HttpUrl
 from pramaan.data.providers.base import ProviderHealth
 from pramaan.domain.models import (
     Admission,
+    AgentView,
     ClaimId,
     ClaimStatus,
     Contract,
@@ -15,6 +16,7 @@ from pramaan.domain.models import (
     Refusal,
     RunId,
     Symbol,
+    Thesis,
     TraceEvent,
     TrustTier,
     VerdictKind,
@@ -67,6 +69,10 @@ class VerdictView(Contract):
     as_of: datetime | None = None
     tier: TrustTier | None = None
     cost_usd: float = Field(default=0.0, ge=0)
+    question: str | None = None
+    resolution_rule: str | None = None
+    thesis: Thesis | None = None
+    panel: tuple[AgentView, ...] = ()
 
 
 class RunStatus(Contract):

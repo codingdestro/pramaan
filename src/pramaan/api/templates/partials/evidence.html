@@ -1,5 +1,5 @@
 {% if claim %}
-  <article class="card" aria-labelledby="evidence-claim-title">
+  <article class="card evidence-card" aria-labelledby="evidence-claim-title">
     <h2 id="evidence-claim-title">
       {{ claim.predicate }} · {{ claim.value }}{% if claim.unit %} {{ claim.unit }}{% endif %}
     </h2>
@@ -8,15 +8,16 @@
       <dt>As of</dt><dd>{{ claim.as_of }}</dd>
       <dt>Tier</dt><dd>{{ claim.tier }}</dd>
       <dt>Source</dt>
-        <dd>
-          {% if claim.url %}
-            <a href="{{ claim.url }}" rel="noopener">{{ claim.title or claim.url }}</a>
-          {% else %}
-            {{ claim.title or "Untitled source" }}
-          {% endif %}
-        </dd>
+      <dd>
+        {% if claim.url %}
+          <a href="{{ claim.url }}" rel="noopener noreferrer">{{ claim.title or claim.url }}</a>
+        {% else %}
+          {{ claim.title or "Untitled source" }}
+        {% endif %}
+      </dd>
       <dt>Fetched</dt><dd>{{ claim.fetched_at or "unknown" }}</dd>
-      <dt>sha256</dt><dd>{% if claim.content_hash %}<code>{{ claim.content_hash[:16] }}…</code>{% else %}n/a{% endif %}</dd>
+      <dt>sha256</dt>
+      <dd>{% if claim.content_hash %}<code>{{ claim.content_hash[:16] }}…</code>{% else %}n/a{% endif %}</dd>
     </dl>
     <ol class="passages">
       {% for passage in claim.passages %}

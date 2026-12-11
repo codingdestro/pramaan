@@ -1,27 +1,29 @@
 {% if diff %}
-  <div class="card">
-    <h3>Diff against <a href="/console/runs/{{ diff.parent_run_id }}">{{ diff.parent_run_id }}</a></h3>
+  <section class="card change" aria-labelledby="diff-title">
+    <h2 id="diff-title">
+      What changed since run <a href="/console/runs/{{ diff.parent_run_id }}">{{ diff.parent_run_id }}</a>
+    </h2>
     <p>
-      Added claims:
+      Probability
+      {{ "%.1f"|format(diff.probability_before * 100) if diff.probability_before is not none else "n/a" }}%
+      →
+      {{ "%.1f"|format(diff.probability_after * 100) if diff.probability_after is not none else "n/a" }}%
+    </p>
+    <h3 class="h4">Added claims</h3>
+    <p>
       {% for cid in diff.added_claims %}
         <a href="/evidence/{{ cid }}">{{ cid[:10] }}</a>{% if not loop.last %}, {% endif %}
       {% else %}
         none
       {% endfor %}
     </p>
+    <h3 class="h4">Removed claims</h3>
     <p>
-      Removed claims:
       {% for cid in diff.removed_claims %}
         <a href="/evidence/{{ cid }}">{{ cid[:10] }}</a>{% if not loop.last %}, {% endif %}
       {% else %}
         none
       {% endfor %}
-    </p>
-    <p>
-      Probability
-      {{ "%.1f"|format(diff.probability_before * 100) if diff.probability_before is not none else "n/a" }}%
-      →
-      {{ "%.1f"|format(diff.probability_after * 100) if diff.probability_after is not none else "n/a" }}%
     </p>
     {% if diff.quarantined %}
       <p class="alert error" role="alert">Quarantined: {{ diff.quarantined|join(", ") }}</p>
@@ -29,7 +31,7 @@
     {% if diff.suspicious %}
       <p class="alert warning" role="alert">Injection log: {{ diff.suspicious|join(", ") }}</p>
     {% endif %}
-  </div>
+  </section>
 {% else %}
   <p class="muted">No parent run to diff.</p>
 {% endif %}

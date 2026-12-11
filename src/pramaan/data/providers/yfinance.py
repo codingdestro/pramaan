@@ -3,10 +3,12 @@
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 from time import perf_counter
 
 from pramaan.data.providers.base import ProviderHealth, ProviderResult
-from pramaan.domain.models import Bar, Quote, Symbol
+from pramaan.domain.ids import document_id
+from pramaan.domain.models import Bar, Document, Quote, Symbol
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -80,6 +82,43 @@ def _bar(symbol: Symbol, row: dict[str, object]) -> Bar | None:
         return None
 
 
+def _market_document(symbol: Symbol, bars: list[Bar], fetched_at: datetime) -> Document:
+    latest = bars[-1]
+    parts = [f"{symbol} last closed at {latest.close} on {latest.date.isoformat()}."]
+    for label, days in (("1-month", 30), ("3-month", 90)):
+        cutoff = latest.date - timedelta(days=days)
+        past = next((bar for bar in reversed(bars) if bar.date <= cutoff), None)
+        if past is not None and past.close > 0:
+            change = float((latest.close - past.close) / past.close * 100)
+            parts.append(f"The {label} return was {change:+.1f} percent.")
+    if len(bars) > 1 and (latest.date - bars[0].date).days >= 300 and bars[0].close > 0:
+        change = float((latest.close - bars[0].close) / bars[0].close * 100)
+        parts.append(f"The 12-month return was {change:+.1f} percent.")
+    highs = [bar.high for bar in bars if bar.high > 0]
+    lows = [bar.low for bar in bars if bar.low > 0]
+    if highs and lows:
+        parts.append(f"The high was {max(highs)} and the low was {min(lows)}.")
+    text = " ".join(parts)
+    digest = sha256(text.encode("utf-8")).hexdigest()
+    url = f"https://finance.yahoo.com/quote/{symbol}"
+    published_at = datetime.combine(latest.date, time(15, 30), tzinfo=IST)
+    if published_at > fetched_at:
+        published_at = fetched_at
+    return Document(
+        id=document_id("yfinance", url, digest),
+        tier="regulated_news",
+        source="yfinance",
+        url=url,
+        title=f"{symbol} daily prices",
+        symbols=(symbol,),
+        published_at=published_at,
+        fetched_at=fetched_at,
+        content_hash=digest,
+        mime="text/plain",
+        text=text,
+    )
+
+
 class YFinanceProvider:
     name = "yfinance"
 
@@ -121,7 +160,13 @@ class YFinanceProvider:
             as_of=datetime.combine(latest.date, time(15, 30), tzinfo=IST),
             source=self.name,
         )
-        return ProviderResult(bars=tuple(bars), quotes=(quote,), stale=True)
+        document = _market_document(symbol, bars, self._clock())
+        return ProviderResult(
+            documents=(document,),
+            bars=tuple(bars),
+            quotes=(quote,),
+            stale=True,
+        )
 
     def health(self) -> ProviderHealth:
         started = perf_counter()

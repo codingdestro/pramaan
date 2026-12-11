@@ -1,0 +1,13 @@
+<details class="glass panel progress fold" {% if run.status in ("queued", "running") %}open{% endif %}>
+  <summary><h2 id="progress-title" class="panel-title">Analysing {{ run.symbol }}</h2></summary>
+  <ol class="progress-steps">
+    {% for stage in stages %}
+      <li class="{{ stage.state }}">
+        <span class="step-dot" aria-hidden="true">{% if stage.state == "done" %}✓{% endif %}</span>
+        <b>{{ stage.label }}</b>
+        <span class="muted">{{ stage.detail }}</span>
+        <span class="sr-only">{{ stage.state }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+</details>

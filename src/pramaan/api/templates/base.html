@@ -10,22 +10,54 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
-      <div class="header-inner">
-        <a class="brand" href="/">pramaan</a>
-        <nav class="primary-nav" aria-label="Primary">
-          <a href="/" {% if active_page == "verdict" %}aria-current="page"{% endif %}>Verdict</a>
-          <a href="/console" {% if active_page == "console" %}aria-current="page"{% endif %}>Console</a>
-          <a href="/cost" {% if active_page == "cost" %}aria-current="page"{% endif %}>Cost</a>
-          <a href="/risk" {% if active_page == "risk" %}aria-current="page"{% endif %}>Risk</a>
-        </nav>
-        <p class="tagline">Evidence-first research desk. Paper only.</p>
-      </div>
+    <header class="topbar">
+      <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>pramaan</a>
+      <form class="search" action="/" method="get" role="search">
+        <label class="sr-only" for="global-symbol">Symbol</label>
+        <input
+          id="global-symbol"
+          name="symbol"
+          value="{{ symbol if symbol is defined else 'DEMO.NS' }}"
+          autocomplete="off"
+          maxlength="24"
+          placeholder="Search a symbol, e.g. DEMO.NS"
+        >
+        <button type="submit">View</button>
+      </form>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="/" {% if active_page == "verdict" %}aria-current="page"{% endif %}>Verdict</a>
+        <a href="/console" {% if active_page == "console" %}aria-current="page"{% endif %}>Console</a>
+        <a href="/cost" {% if active_page == "cost" %}aria-current="page"{% endif %}>Cost</a>
+        <a href="/risk" {% if active_page == "risk" %}aria-current="page"{% endif %}>Risk</a>
+      </nav>
+      <a class="text-btn" href="#how-it-works" data-open-details>How it works</a>
     </header>
+    <p class="disclaimer">
+      Educational research, not investment advice. Probabilities are not promises. Paper trading only.
+    </p>
     <div id="global-error" class="alert error" role="alert" hidden></div>
     <main id="main" tabindex="-1">
       {% block content %}{% endblock %}
     </main>
+    <details id="how-it-works" class="glass panel how">
+      <summary>How pramaan works</summary>
+      <p class="muted">
+        Pramaan reads filings, prices and news, admits only trusted text, extracts claims
+        with passages, verifies each claim against its source, debates the evidence, and
+        commits to one probability with a resolution rule.
+      </p>
+      <ol class="how-steps">
+        <li><b>Intake</b><span>Fetch, normalise, hash and timestamp each source.</span></li>
+        <li><b>Gatekeeper</b><span>Assign a trust tier and hold text that cannot support a claim.</span></li>
+        <li><b>Firewall</b><span>Scan for hidden instructions after Unicode normalisation.</span></li>
+        <li><b>Extraction</b><span>Pull facts and numbers with character spans.</span></li>
+        <li><b>Verification</b><span>Check entailment, numbers and conflicts between passages.</span></li>
+        <li><b>Debate</b><span>Bull, bear and risk analysts argue from accepted evidence only.</span></li>
+        <li><b>Judge</b><span>Write the thesis and keep the dissent.</span></li>
+        <li><b>Forecast</b><span>Set a probability against a stated base rate.</span></li>
+        <li><b>Policy</b><span>Block advice-like language and attach the disclosure.</span></li>
+      </ol>
+    </details>
     <footer class="site-footer">
       <p>Paper trading only. Research and education, not investment advice.</p>
       <p><a href="/console">Start a run</a> · <a href="/cost">Cost</a> · <a href="/risk">Risk</a></p>

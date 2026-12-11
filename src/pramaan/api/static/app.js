@@ -13,6 +13,38 @@ function showGlobalError(message) {
   box.append(" ", retry);
 }
 
+function enhanceRead(root) {
+  root.querySelectorAll("[data-read-aloud]").forEach((button) => {
+    if (!("speechSynthesis" in window)) {
+      button.remove();
+      return;
+    }
+    button.hidden = false;
+  });
+}
+
+function openHashDetails() {
+  if (!window.location.hash) return;
+  const target = document.querySelector(window.location.hash);
+  if (target instanceof HTMLDetailsElement) target.open = true;
+}
+
+function countUp(root) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll("[data-countup]").forEach((node) => {
+    const target = Number(node.getAttribute("data-countup"));
+    if (!Number.isFinite(target)) return;
+    const started = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - started) / 650);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      node.textContent = `${((0.5 + (target - 0.5) * eased) * 100).toFixed(1)}%`;
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 document.addEventListener("click", (event) => {
   const trigger = event.target.closest("[data-evidence-trigger]");
   if (trigger) lastEvidenceTrigger = trigger;
@@ -27,6 +59,34 @@ document.addEventListener("click", (event) => {
       target.focus();
     }
   }
+  const opener = event.target.closest("[data-open-details]");
+  if (opener) {
+    const target = document.querySelector(opener.getAttribute("href"));
+    if (target instanceof HTMLDetailsElement) target.open = true;
+  }
+  const read = event.target.closest("[data-read-aloud]");
+  if (!read) return;
+  const pressed = read.getAttribute("aria-pressed") === "true";
+  if (pressed) {
+    window.speechSynthesis.cancel();
+    read.setAttribute("aria-pressed", "false");
+    read.textContent = "Listen";
+    return;
+  }
+  const target = document.querySelector(read.getAttribute("data-read-target"));
+  const text = target ? target.textContent.trim() : "";
+  if (!text) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "en-IN";
+  utterance.rate = 0.95;
+  utterance.onend = () => {
+    read.setAttribute("aria-pressed", "false");
+    read.textContent = "Listen";
+  };
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utterance);
+  read.setAttribute("aria-pressed", "true");
+  read.textContent = "Stop reading";
 });
 
 document.addEventListener("htmx:afterSwap", (event) => {
@@ -37,11 +97,14 @@ document.addEventListener("htmx:afterSwap", (event) => {
     dialog?.querySelector("[data-close-dialog]")?.focus();
   }
   if (target.id.startsWith("run-")) {
-    const heading = target.querySelector("[data-focus-verdict]");
+    const current = document.getElementById(target.id) || target;
+    const heading = current.querySelector("[data-focus-verdict]");
     if (heading) heading.focus();
-    const error = target.querySelector("[data-run-error]");
+    const error = current.querySelector("[data-run-error]");
     if (error) error.focus();
   }
+  enhanceRead(target);
+  countUp(target);
 });
 
 document.addEventListener("htmx:responseError", () => {
@@ -64,6 +127,11 @@ document.addEventListener("submit", (event) => {
   const button = form.querySelector("button[type='submit']");
   if (button) button.disabled = true;
 });
+
+enhanceRead(document);
+countUp(document);
+window.addEventListener("hashchange", openHashDetails);
+openHashDetails();
 
 const invalid = document.querySelector("[aria-invalid='true']");
 const alert = document.querySelector("[data-form-alert]");

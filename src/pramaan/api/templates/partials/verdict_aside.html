@@ -1,0 +1,82 @@
+<div class="v-head">
+  <div>
+    <h1 id="verdict-title" class="v-title">{{ verdict.symbol }}</h1>
+    <p class="muted small">
+      {{ verdict.tier or "tier unknown" }} · horizon {{ verdict.horizon_end }}
+    </p>
+  </div>
+  <span class="tick-chip">{{ verdict.symbol }}</span>
+</div>
+
+{% if verdict.replay %}
+  <p><span class="badge">Offline replay</span></p>
+{% endif %}
+
+<div class="verdict-summary">
+  <div class="kpi {{ 'outperform' if verdict.probability >= 0.5 else 'underperform' }}">
+    <span class="kpi-label">Chance to beat NIFTY 50</span>
+    <span class="kpi-num" data-countup="{{ verdict.probability }}">{{ verdict.probability|pct }}</span>
+  </div>
+  <div>
+    <div
+      class="gauge"
+      role="meter"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="{{ (verdict.probability * 100)|round(0)|int }}"
+      aria-label="Chance to beat NIFTY 50: {{ verdict.probability|pct }}"
+    >
+      <div class="gauge-track">
+        <span class="gauge-mid" aria-hidden="true"></span>
+        <span class="gauge-dot" style="left: {{ verdict.probability|pct }}"></span>
+      </div>
+      <div class="gauge-labels" aria-hidden="true">
+        <span>Lags NIFTY</span><span>50/50</span><span>Beats NIFTY</span>
+      </div>
+    </div>
+    <p class="statement">
+      {{ verdict.probability|pct }} chance that {{ verdict.symbol }} beats NIFTY 50 by {{ verdict.horizon_end }}.
+    </p>
+  </div>
+</div>
+
+{% include "partials/verdict_meta.html" %}
+
+<details class="small">
+  <summary>How we got to {{ verdict.probability|pct }}</summary>
+  <ol class="ladder">
+    {% if verdict.base_rate_n > 0 and verdict.base_rate is not none %}
+      <li class="rung start">
+        <span class="rung-label">Base rate</span>
+        <b class="rung-num">{{ verdict.base_rate|pct(0) }}</b>
+      </li>
+      <li class="rung">
+        <span class="rung-label">Evidence adjustment</span>
+        <b class="rung-num {{ 'up' if verdict.probability > verdict.base_rate else 'down' }}">
+          {{ (verdict.probability - verdict.base_rate)|pts }}
+        </b>
+      </li>
+    {% endif %}
+    <li class="rung final">
+      <span class="rung-label">Final forecast</span>
+      <b class="rung-num">{{ verdict.probability|pct }}</b>
+    </li>
+  </ol>
+  {% if verdict.base_rate_n > 0 and verdict.base_rate is not none %}
+    <p class="muted small">
+      The evidence adjustment is arithmetic: final minus base rate. It is not a model trace.
+    </p>
+  {% endif %}
+</details>
+
+{% if verdict.question %}
+  <details class="small">
+    <summary>Resolution rule</summary>
+    <p>{{ verdict.question }}</p>
+    {% if verdict.resolution_rule %}<p>{{ verdict.resolution_rule }}</p>{% endif %}
+  </details>
+{% endif %}
+
+{% for disclosure in verdict.disclosures %}
+  <p class="muted small">{{ disclosure }}</p>
+{% endfor %}

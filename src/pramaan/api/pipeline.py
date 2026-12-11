@@ -1,6 +1,7 @@
 """In-process research pipeline used by the API."""
 
 import sqlite3
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -49,6 +50,7 @@ from pramaan.db.repo import (
 from pramaan.domain.ids import document_id, new_run_id
 from pramaan.domain.models import (
     Admission,
+    AgentView,
     Document,
     RawItem,
     Refusal,
@@ -78,8 +80,12 @@ DISCLOSURE = "Paper trading only. Research and education, not investment advice.
 
 
 class _Trace:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        on_event: Callable[[tuple[TraceEvent, ...]], None] | None = None,
+    ) -> None:
         self.events: list[TraceEvent] = []
+        self._on_event = on_event
         self._mark = perf_counter()
 
     def add(
@@ -105,6 +111,8 @@ class _Trace:
             )
         )
         self._mark = now
+        if self._on_event is not None:
+            self._on_event(tuple(self.events))
 
 
 class ResearchService:
@@ -375,7 +383,13 @@ class ResearchService:
                 parent_run_id=parent_run_id,
             ),
         )
-        trace = _Trace()
+
+        def publish(events: tuple[TraceEvent, ...]) -> None:
+            current = self.get(run_id)
+            if current is not None:
+                self._save(current.model_copy(update={"status": "running", "trace": events}))
+
+        trace = _Trace(publish)
         settings = Settings()
         ledger = UsageLedger(self._prices)
         extractor_model = MeteredChatModel(
@@ -598,6 +612,7 @@ class ResearchService:
                 as_of=as_of,
                 tier=request.tier,
                 cost_usd=ledger.totals().cost_usd,
+                panel=views,
             ),
             trace=tuple(trace.events),
             cost_usd=ledger.totals().cost_usd,
@@ -688,6 +703,7 @@ class ResearchService:
         as_of: datetime,
         tier: TrustTier,
         cost_usd: float,
+        panel: tuple[AgentView, ...] = (),
     ) -> VerdictView:
         base_rate = (
             verdict.forecast.base_rate
@@ -722,4 +738,8 @@ class ResearchService:
             as_of=as_of,
             tier=tier,
             cost_usd=cost_usd,
+            question=verdict.forecast.question,
+            resolution_rule=verdict.forecast.resolution_rule,
+            thesis=verdict.thesis,
+            panel=panel,
         )

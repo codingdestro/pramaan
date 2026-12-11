@@ -1,0 +1,22 @@
+<p class="meta-line">
+  {% if verdict.run_id %}
+    <span>Run <a href="/console/runs/{{ verdict.run_id }}">{{ verdict.run_id }}</a></span>
+  {% endif %}
+  <span>
+    Base rate
+    {% if verdict.base_rate_n > 0 and verdict.base_rate is not none %}
+      {{ verdict.base_rate|pct(0) }} from {{ verdict.base_rate_n }} resolved questions
+    {% else %}
+      No base rate supplied
+    {% endif %}
+  </span>
+  <span>Cost {{ verdict.cost_usd|money }} list rate</span>
+  <span>Readability {{ "%.1f"|format(verdict.grade) }}, {{ grade_status(verdict.grade) }}</span>
+  <span>
+    {% if verdict.policy_passed %}
+      <span class="badge success">Policy passed</span>
+    {% else %}
+      <span class="badge danger" role="alert">Blocked by policy</span>
+    {% endif %}
+  </span>
+</p>

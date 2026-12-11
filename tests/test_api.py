@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 from fastapi.testclient import TestClient
 
 from pramaan.api.app import create_app
+from pramaan.api.pipeline import _Trace
 from pramaan.api.schemas import (
     ClaimView,
     DiffView,
@@ -17,7 +18,7 @@ from pramaan.api.schemas import (
     VerdictView,
 )
 from pramaan.data.providers.base import ProviderHealth
-from pramaan.domain.models import Admission, TraceEvent
+from pramaan.domain.models import Admission, AgentView, Argument, Thesis, TraceEvent
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
 RUN_ID = "run_0123456789abcdef"
@@ -25,9 +26,12 @@ CHILD_ID = "run_1111111111111111"
 DONE_ID = "run_2222222222222222"
 REFUSED_ID = "run_3333333333333333"
 QUARANTINE_ID = "run_4444444444444444"
+RICH_ID = "run_5555555555555555"
 CLAIM_ID = "clm_0123456789abcdef"
 DOC_ID = "doc_0123456789abcdef"
 DISCLOSURE = "Paper trading only. Research and education, not investment advice."
+QUESTION = "Will DEMO.NS beat NIFTY 50 by 2027-01-06?"
+RESOLUTION_RULE = "Resolve yes when the close beats NIFTY 50 on the horizon date."
 
 
 def a_verdict() -> VerdictView:
@@ -56,6 +60,49 @@ def a_verdict() -> VerdictView:
         as_of=NOW,
         tier="exchange_filing",
         cost_usd=0.001,
+    )
+
+
+def a_thesis() -> Thesis:
+    return Thesis(
+        statement="DEMO.NS holds its margin into the quarter.",
+        drivers=(Argument(text="Revenue grew 12%.", claim_ids=(CLAIM_ID,), kind="thesis"),),
+        dissent=(Argument(text="Costs rose faster.", claim_ids=(CLAIM_ID,), kind="counter"),),
+        what_would_change_mind=("A margin cut in the next filing.",),
+        evidence_gaps=("No segment breakdown.",),
+        claim_ids=(CLAIM_ID,),
+    )
+
+
+def a_panel() -> tuple[AgentView, ...]:
+    return (
+        AgentView(
+            role="bull",
+            stance="positive",
+            arguments=(Argument(text="Revenue grew 12%.", claim_ids=(CLAIM_ID,), kind="thesis"),),
+            assumptions=("Margins hold.",),
+            open_questions=("What does the next filing say?",),
+            confidence=0.6,
+        ),
+        AgentView(
+            role="bear",
+            stance="negative",
+            arguments=(Argument(text="Costs rose faster.", claim_ids=(CLAIM_ID,), kind="counter"),),
+            assumptions=(),
+            open_questions=(),
+            confidence=0.4,
+        ),
+    )
+
+
+def a_rich_verdict() -> VerdictView:
+    return a_verdict().model_copy(
+        update={
+            "question": QUESTION,
+            "resolution_rule": RESOLUTION_RULE,
+            "thesis": a_thesis(),
+            "panel": a_panel(),
+        }
     )
 
 
@@ -106,6 +153,14 @@ class FakeService:
                 status="done",
                 quarantined=(DOC_ID,),
                 suspicious=("ignore previous instructions",),
+            ),
+            RICH_ID: RunStatus(
+                id=RICH_ID,
+                symbol="DEMO.NS",
+                as_of=NOW,
+                status="done",
+                verdict=a_rich_verdict(),
+                cost_usd=0.001,
             ),
         }
 
@@ -295,3 +350,59 @@ def test_replay_returns_the_stored_run():
 
     assert response.status_code == 200
     assert response.json()["id"] == DONE_ID
+
+
+def test_verdict_view_round_trips_the_analysis_detail():
+    view = a_rich_verdict()
+
+    restored = VerdictView.model_validate_json(view.model_dump_json())
+
+    assert restored.question == QUESTION
+    assert restored.resolution_rule == RESOLUTION_RULE
+    assert restored.thesis is not None
+    assert restored.thesis.statement == "DEMO.NS holds its margin into the quarter."
+    assert [analyst.role for analyst in restored.panel] == ["bull", "bear"]
+    assert restored.model_dump_json() == view.model_dump_json()
+
+
+def test_verdict_view_defaults_the_analysis_detail():
+    view = a_verdict()
+
+    body = view.model_dump(mode="json")
+    restored = VerdictView.model_validate_json(view.model_dump_json())
+
+    assert body["question"] is None
+    assert body["resolution_rule"] is None
+    assert body["thesis"] is None
+    assert body["panel"] == []
+    assert restored.question is None
+    assert restored.resolution_rule is None
+    assert restored.thesis is None
+    assert restored.panel == ()
+    assert restored.probability == 0.62
+
+
+def test_get_run_includes_the_analysis_detail():
+    response = client().get(f"/runs/{RICH_ID}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["verdict"]["question"] == QUESTION
+    assert body["verdict"]["resolution_rule"] == RESOLUTION_RULE
+    assert body["verdict"]["thesis"]["statement"] == "DEMO.NS holds its margin into the quarter."
+    assert [analyst["role"] for analyst in body["verdict"]["panel"]] == ["bull", "bear"]
+    assert body["verdict"]["panel"][0]["arguments"][0]["claim_ids"] == [CLAIM_ID]
+    assert body["verdict"]["panel"][0]["confidence"] == 0.6
+
+
+def test_trace_publishes_each_event_as_it_completes():
+    published: list[tuple[TraceEvent, ...]] = []
+    trace = _Trace(published.append)
+
+    trace.add("ingest")
+    trace.add("admit")
+
+    assert [[event.stage for event in events] for events in published] == [
+        ["ingest"],
+        ["ingest", "admit"],
+    ]

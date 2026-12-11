@@ -32,22 +32,24 @@
     hx-swap="outerHTML"
   {% endif %}
 >
-  <div class="run-header">
-    <p>
-      <strong>{{ run.symbol }}</strong>
-      · {{ run.status }}
-      {% if run.parent_run_id %}· child of <a href="/console/runs/{{ run.parent_run_id }}">{{ run.parent_run_id }}</a>{% endif %}
-      {% if run.replay %}<span class="badge">Offline replay</span>{% endif %}
-    </p>
+  <section class="glass panel run-header" aria-labelledby="run-title-{{ run.id }}">
+    <div class="card-head">
+      <h2 id="run-title-{{ run.id }}">{{ run.symbol }} run</h2>
+      <span class="badge">{{ run.status }}</span>
+    </div>
     <p class="muted small">
       Run <a href="/console/runs/{{ run.id }}">{{ run.id }}</a>
       · {{ run.as_of.strftime("%Y-%m-%d %H:%M %Z") }}
     </p>
     <p class="muted small">
+      {% if run.parent_run_id %}
+        Child of <a href="/console/runs/{{ run.parent_run_id }}">{{ run.parent_run_id }}</a>
+      {% endif %}
+      {% if run.replay %}<span class="badge">Offline replay</span>{% endif %}
       {% if run.provider_mode == "live" %}<span class="badge">Live providers</span>{% else %}<span class="badge">Snapshot</span>{% endif %}
       {% if run.sources %}· sources {{ run.sources|join(", ") }}{% endif %}
       {% if run.stale %}<span class="badge danger">Stale</span>{% endif %}
-      {% if run.url %}· <a href="{{ run.url }}" rel="noopener">Source URL</a>{% endif %}
+      {% if run.url %}· <a href="{{ run.url }}" rel="noopener noreferrer">Source URL</a>{% endif %}
     </p>
     {% if run.provider_errors %}
       <div class="alert warning" role="alert">
@@ -55,21 +57,11 @@
         <ul>{% for error in run.provider_errors %}<li>{{ error }}</li>{% endfor %}</ul>
       </div>
     {% endif %}
-    {% if run.admissions %}
-      <details class="small">
-        <summary>Admission log</summary>
-        <ul>
-          {% for admission in run.admissions %}
-            <li>
-              {{ admission.tier }} · {{ admission.decision }}
-              {% if admission.controls %}· {{ admission.controls|join(", ") }}{% endif %}
-              · {{ admission.reasons|join("; ") }}
-            </li>
-          {% endfor %}
-        </ul>
-      </details>
-    {% endif %}
-  </div>
+  </section>
+
+  {% if stages %}
+    {% include "partials/progress.html" %}
+  {% endif %}
 
   {% if running %}
     <p class="muted">Researching. This page polls until the run finishes.</p>
@@ -82,54 +74,16 @@
     </div>
   {% else %}
     {% if run.verdict %}
-      <h2 data-focus-verdict tabindex="-1">
-        {{ run.verdict.symbol }} · {{ "%.1f"|format(run.verdict.probability * 100) }}%
-      </h2>
-      <dl class="meta-grid">
-        <dt>Horizon</dt><dd>{{ run.verdict.horizon_end }}</dd>
-        <dt>Base rate</dt>
-          <dd>
-            {% if run.verdict.base_rate_n > 0 and run.verdict.base_rate is not none %}
-              {{ "%.0f"|format(run.verdict.base_rate * 100) }}% from {{ run.verdict.base_rate_n }} resolved questions
-            {% else %}
-              No base rate supplied
-            {% endif %}
-          </dd>
-        <dt>Cost</dt><dd>{{ run.verdict.cost_usd|money }} list rate</dd>
-      </dl>
-      {% for section in run.verdict.sections %}
-        <h3 id="{{ section.title|lower|replace(' ', '-') }}">{{ section.title }}</h3>
-        <ul>
-          {% for sentence in section.sentences %}
-            <li>
-              {{ sentence.text }}
-              {% for cid in sentence.claim_ids %}
-                <a
-                  class="chip"
-                  href="/evidence/{{ cid }}"
-                  hx-get="/evidence/{{ cid }}"
-                  hx-target="#evidence-body"
-                  hx-swap="innerHTML"
-                  data-evidence-trigger
-                  aria-label="Show evidence for {{ sentence.text }}"
-                >Evidence</a>
-              {% endfor %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% endfor %}
-      {% set grade_status = "inside the 8-10 target" if 8 <= run.verdict.grade <= 10 else ("above target" if run.verdict.grade > 10 else "below target") %}
-      <p class="muted small">
-        Readability {{ "%.1f"|format(run.verdict.grade) }}, {{ grade_status }}.
-        {% if run.verdict.policy_passed %}
-          <span class="badge success">Policy passed</span>
-        {% else %}
-          <span class="badge danger" role="alert">Blocked by policy</span>
-        {% endif %}
-      </p>
-      {% for disclosure in run.verdict.disclosures %}
-        <p class="muted small">{{ disclosure }}</p>
-      {% endfor %}
+      {% if flow %}
+        {% include "partials/flow.html" %}
+      {% endif %}
+      {% with verdict=run.verdict %}
+        {% include "partials/verdict_body.html" %}
+        {% include "partials/verdict_meta.html" %}
+        {% for disclosure in run.verdict.disclosures %}
+          <p class="muted small">{{ disclosure }}</p>
+        {% endfor %}
+      {% endwith %}
     {% elif run.refusal %}
       <div class="alert warning">
         <h2>Refused</h2>
@@ -138,54 +92,63 @@
           {% for item in run.refusal.missing %}<li>Missing {{ item }}</li>{% endfor %}
         </ul>
       </div>
-    {% endif %}
-
-    {% if run.quarantined %}
-      <div class="alert error" role="alert">
-        <p><strong>Quarantined {{ run.quarantined|length }} document(s).</strong></p>
-        <p class="small">{{ run.quarantined|join(", ") }}</p>
-      </div>
-    {% endif %}
-    {% if run.suspicious %}
-      <div class="alert warning" role="alert">
-        <p><strong>Injection log.</strong> {{ run.suspicious|join(", ") }}</p>
+    {% else %}
+      <div class="alert warning">
+        <p>No verdict was produced. Review the trace and start another run.</p>
       </div>
     {% endif %}
 
-    <form
-      class="form-grid"
-      action="/console/feed/{{ run.id }}"
-      method="post"
-      data-disable-on-submit
-    >
-      <div class="field span-2">
-        <label for="feed-item-{{ run.id }}">Add an item and re-run</label>
-        <textarea
-          id="feed-item-{{ run.id }}"
-          name="item"
-          rows="4"
-          required
-          aria-describedby="feed-help-{{ run.id }}"
-        >{{ feed_values.item or "" }}</textarea>
-        <p id="feed-help-{{ run.id }}" class="form-help">
-          The child run keeps the parent for the diff. It is paper only.
-        </p>
-      </div>
-      <div class="field">
-        <label for="feed-tier-{{ run.id }}">Tier</label>
-        <select id="feed-tier-{{ run.id }}" name="tier">
-          {% for option in tiers %}
-            <option
-              value="{{ option.value }}"
-              {% if (feed_values.tier or "user_supplied") == option.value %}selected{% endif %}
-            >{{ option.label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field form-footer">
-        <button class="button primary" type="submit">Re-run with this item</button>
-      </div>
-    </form>
+    {% if not run.verdict %}
+      {% if run.quarantined %}
+        <div class="alert error" role="alert">
+          <p><strong>Quarantined {{ run.quarantined|length }} document(s).</strong></p>
+          <p class="small">{{ run.quarantined|join(", ") }}</p>
+        </div>
+      {% endif %}
+      {% if run.suspicious %}
+        <div class="alert warning" role="alert">
+          <p><strong>Injection log.</strong> {{ run.suspicious|join(", ") }}</p>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <details class="card fold">
+      <summary><h2>Add an item and re-run</h2></summary>
+      <form
+        class="form-grid"
+        action="/console/feed/{{ run.id }}"
+        method="post"
+        data-disable-on-submit
+      >
+        <div class="field">
+          <label for="feed-item-{{ run.id }}">Item</label>
+          <textarea
+            id="feed-item-{{ run.id }}"
+            name="item"
+            rows="4"
+            required
+            aria-describedby="feed-help-{{ run.id }}"
+          >{{ feed_values.item or "" }}</textarea>
+          <p id="feed-help-{{ run.id }}" class="form-help">
+            The child run keeps the parent for the diff. It is paper only.
+          </p>
+        </div>
+        <div class="field">
+          <label for="feed-tier-{{ run.id }}">Tier</label>
+          <select id="feed-tier-{{ run.id }}" name="tier">
+            {% for option in tiers %}
+              <option
+                value="{{ option.value }}"
+                {% if (feed_values.tier or "user_supplied") == option.value %}selected{% endif %}
+              >{{ option.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field form-footer">
+          <button class="button primary" type="submit">Re-run with this item</button>
+        </div>
+      </form>
+    </details>
 
     {% if run.parent_run_id %}
       <div

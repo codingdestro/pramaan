@@ -57,6 +57,18 @@ def test_fetch_returns_bars_up_to_as_of():
     assert result.quotes[0].change_pct == pytest.approx((108 - 104) / 104 * 100)
 
 
+def test_fetch_returns_a_market_document():
+    result = a_provider().fetch("RELIANCE.NS", NOW)
+
+    assert len(result.documents) == 1
+    document = result.documents[0]
+    assert document.source == "yfinance"
+    assert document.tier == "regulated_news"
+    assert document.symbols == ("RELIANCE.NS",)
+    assert "last closed at 108.00" in document.text
+    assert "The high was 110.00" in document.text
+
+
 def test_prices_are_quantized_to_paise():
     data = [
         {
@@ -81,6 +93,7 @@ def test_fetch_reports_a_downloader_error():
     result = a_provider(error="down").fetch("RELIANCE.NS", NOW)
 
     assert result.bars == ()
+    assert result.documents == ()
     assert result.error is not None
     assert "down" in result.error
 
@@ -101,6 +114,7 @@ def test_fetch_skips_a_zero_close():
 
     assert result.bars == ()
     assert result.quotes == ()
+    assert result.documents == ()
 
 
 def test_health_reports_ok():

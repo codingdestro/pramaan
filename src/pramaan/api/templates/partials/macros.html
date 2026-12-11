@@ -1,0 +1,11 @@
+{% macro cite(id, label="Evidence") -%}
+<a
+  class="cite"
+  href="/evidence/{{ id }}"
+  hx-get="/evidence/{{ id }}"
+  hx-target="#evidence-body"
+  hx-swap="innerHTML"
+  data-evidence-trigger
+  aria-label="Show evidence for {{ label }}"
+>{{ label }}</a>
+{%- endmacro %}

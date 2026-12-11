@@ -11,7 +11,24 @@
     </div>
   </div>
 
-  <section class="card" aria-labelledby="limits-title">
+  <div class="tiles">
+    <div class="tile">
+      <b>NAV</b><small>cash plus positions</small><span class="num">{{ nav|rupees }}</span>
+    </div>
+    <div class="tile">
+      <b>Cash</b><small>buffer held</small><span class="num">{{ cash|rupees }}</span>
+    </div>
+    <div class="tile">
+      <b>Drawdown</b><small>from peak NAV</small>
+      <span class="num">{{ "%.1f"|format(drawdown_pct) }}%</span>
+    </div>
+    <div class="tile">
+      <b>Breaches</b><small>limits crossed</small>
+      <span class="num{% if breaches %} bad{% endif %}">{{ breaches }}</span>
+    </div>
+  </div>
+
+  <section class="glass panel" aria-labelledby="limits-title">
     <h2 id="limits-title">Exposure against limits</h2>
     <div class="table-wrap" role="region" tabindex="0" aria-label="Exposure against limits">
       <table>
@@ -21,6 +38,7 @@
             <th scope="col">Limit</th>
             <th scope="col" class="num">Current</th>
             <th scope="col" class="num">Limit</th>
+            <th scope="col">Exposure</th>
             <th scope="col">Status</th>
           </tr>
         </thead>
@@ -30,6 +48,13 @@
               <th scope="row">{{ row.name }}</th>
               <td class="num">{{ row.current }}</td>
               <td class="num">{{ row.limit }}</td>
+              <td class="bar-cell">
+                {% if row.limit_pct > 0 %}
+                  <span class="exposure-bar{% if row.status == 'Breach' %} over{% endif %}" aria-hidden="true">
+                    <span style="width: {{ [100, (100 * row.current_pct / row.limit_pct)|round(0)]|min }}%"></span>
+                  </span>
+                {% endif %}
+              </td>
               <td>
                 {% if row.status == "Breach" %}
                   <span class="badge danger">Breach</span>
@@ -44,8 +69,11 @@
     </div>
   </section>
 
-  <section class="card" aria-labelledby="stress-title">
+  <section class="glass panel" aria-labelledby="stress-title">
     <h2 id="stress-title">Stress scenarios</h2>
+    <p class="muted small">
+      Worst stress loss {{ worst_loss|rupees }} across {{ stress_rows|length }} scenarios.
+    </p>
     <div class="table-wrap" role="region" tabindex="0" aria-label="Stress scenarios">
       <table>
         <caption>Stress loss by scenario</caption>
@@ -71,7 +99,7 @@
     </div>
   </section>
 
-  <details class="card prose">
+  <details class="glass panel prose">
     <summary>Glossary</summary>
     <p><strong>NAV</strong> is the portfolio value: cash plus marked positions.</p>
     <p><strong>ADV</strong> is average daily volume. The liquidity cap is a share of it.</p>

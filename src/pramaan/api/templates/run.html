@@ -4,13 +4,13 @@
   <div class="page-head">
     <div>
       <h1>{{ run.symbol }} run</h1>
-      <p class="muted">
-        Run {{ run.id }} · {{ run.as_of.strftime("%Y-%m-%d %H:%M %Z") }}
-      </p>
+      <p class="muted">Run {{ run.id }} · {{ run.as_of.strftime("%Y-%m-%d %H:%M %Z") }}</p>
     </div>
     <a class="button secondary" href="/console">Console</a>
   </div>
   <p><a href="/?symbol={{ run.symbol }}">Latest verdict for {{ run.symbol }}</a></p>
-  <div id="run-status" class="status" role="status" aria-live="polite" aria-atomic="true">Run {{ run.status }}.</div>
+  <div id="run-status" class="status" role="status" aria-live="polite" aria-atomic="true">
+    Run {{ run.status }}.
+  </div>
   {% include "partials/run.html" %}
 {% endblock %}
